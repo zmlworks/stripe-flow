@@ -40,15 +40,27 @@ public class ScalesTest {
         assertTrue(Scales.rotFromProgress(Scales.STEPS / 5) < 1f);
     }
 
-    @Test public void distScaleIsLogarithmicAndDefaultsToOne() {
-        assertEquals(Prefs.DIST_MIN, Scales.distFromProgress(0), 1e-5f);
-        assertEquals(Prefs.DIST_MAX, Scales.distFromProgress(Scales.STEPS), 1e-4f);
-        assertEquals(1f, Scales.distFromProgress(Scales.progressFromDist(1f)), 0.02f);
+    @Test public void autoPeriodIsLogarithmicAndDefaultsToOne() {
+        assertEquals(Prefs.AUTO_PERIOD_MIN, Scales.periodFromProgress(0), 1e-5f);
+        assertEquals(Prefs.AUTO_PERIOD_MAX, Scales.periodFromProgress(Scales.STEPS), 1e-4f);
+        assertEquals(1f, Scales.periodFromProgress(Scales.progressFromPeriod(1f)), 0.02f);
         int mid = Scales.STEPS / 2;
-        float midV = Scales.distFromProgress(mid);
-        // Geometric mid of 0.1 and 5 is sqrt(0.5) ≈ 0.707, not the arithmetic mid 2.55.
-        assertTrue("log mid " + midV, midV > 0.5f && midV < 1.0f);
-        assertEquals(Scales.progressFromDist(0.1f), 0);
+        float midV = Scales.periodFromProgress(mid);
+        // Geometric mid of 0.25 and 4 is 1, which is also the default.
+        assertEquals(1f, midV, 0.02f);
+    }
+
+    @Test public void autoFlowAndRotAndLuxRoundTrip() {
+        assertEquals(0f, Scales.autoFlowFromProgress(0), 0f);
+        assertEquals(Prefs.AUTO_FLOW_MAX, Scales.autoFlowFromProgress(Scales.STEPS), 0.01f);
+        assertEquals(20f, Scales.autoFlowFromProgress(Scales.progressFromAutoFlow(20f)), 0.15f);
+        assertEquals(0f, Scales.autoRotFromProgress(0), 0f);
+        assertEquals(Prefs.AUTO_ROT_MAX, Scales.autoRotFromProgress(Scales.STEPS), 0.01f);
+        assertEquals(5f, Scales.autoRotFromProgress(Scales.progressFromAutoRot(5f)), 0.08f);
+        assertEquals(AmbientGain.LUX_MIN, Scales.luxFromProgress(0), 1e-4f);
+        assertEquals(AmbientGain.LUX_MAX, Scales.luxFromProgress(Scales.STEPS), 1f);
+        assertEquals(100f, Scales.luxFromProgress(Scales.progressFromLux(100f)), 1f);
+        assertEquals(2.5f, Scales.shapeFromProgress(Scales.progressFromShape(2.5f)), 0.02f);
     }
 
     @Test public void hueRateCubeIncludesZeroAndDefault() {

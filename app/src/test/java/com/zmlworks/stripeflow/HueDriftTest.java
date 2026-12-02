@@ -57,4 +57,28 @@ public class HueDriftTest {
             assertTrue(HueDrift.hueDeg(30f, seed, 2f, h0) > h0 + 40f);
         }
     }
+
+    @Test public void zeroWobbleIsAPureConstantRate() {
+        long seed = 7L;
+        float h0 = 40f, rate = 2f;
+        for (int i = 0; i <= 600; i++) {
+            float t = i * 0.25f;
+            assertEquals(h0 + rate * t, HueDrift.hueDeg(t, seed, rate, h0, 0f), 1e-5f);
+        }
+    }
+
+    @Test public void largerWobbleWidensTheDeviationFromTheMeanRate() {
+        long seed = 42L;
+        float h0 = 0f, rate = 2f;
+        float max30 = 0f, max90 = 0f;
+        for (int i = 0; i <= 60 * 180; i++) {
+            float t = i / 60f;
+            float d30 = Math.abs(HueDrift.hueDeg(t, seed, rate, h0, 30f) - (h0 + rate * t));
+            float d90 = Math.abs(HueDrift.hueDeg(t, seed, rate, h0, 90f) - (h0 + rate * t));
+            if (d30 > max30) max30 = d30;
+            if (d90 > max90) max90 = d90;
+        }
+        assertTrue("30° wobble peaked at " + max30, max30 > 15f && max30 <= 30f + 1e-3f);
+        assertTrue("90° should exceed 30°, 90=" + max90 + " 30=" + max30, max90 > max30 + 10f);
+    }
 }

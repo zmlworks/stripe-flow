@@ -112,7 +112,7 @@ public class StripeViewAutoTest {
     @Test public void antiAliasSetsFilterAndSupersampledTile() {
         StripeView v = view();
         v.configure(3, 5, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
-                StripePattern.SCHEME_BW, 1f, 0f, true, 32);
+                StripePattern.SCHEME_BW, 0f, true, 32);
         assertTrue(v.antiAlias());
         assertTrue(v.filterBitmap());
         assertEquals(32, v.edgeBlurPx());

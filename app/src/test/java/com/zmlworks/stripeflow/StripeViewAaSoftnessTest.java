@@ -142,7 +142,7 @@ public class StripeViewAaSoftnessTest {
                                    int wa, int wb, boolean aa, float edge, boolean prior) {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(wa, wb, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
-                StripePattern.SCHEME_BW, 1f, 0f, aa, 0, edge, prior);
+                StripePattern.SCHEME_BW, 0f, aa, 0, edge, prior);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);

@@ -19,10 +19,14 @@ import java.util.Locale;
 
 /** Launch screen: remember settings, then open the full-screen stripes. */
 public final class SettingsActivity extends Activity {
-    private TextView speedValue, widthAValue, widthBValue, brightValue, rotSpeedValue, autoHint, distValue, hueRateValue, edgeBlurValue, startHueValue, aaEdgeValue, touchHint;
-    private SeekBar speedBar, widthABar, widthBBar, brightBar, rotSpeedBar, distBar, hueRateBar, edgeBlurBar, startHueBar, aaEdgeBar;
-    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout;
-    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel;
+    private TextView speedValue, widthAValue, widthBValue, brightValue, rotSpeedValue, autoHint, hueRateValue, edgeBlurValue, startHueValue, aaEdgeValue, touchHint;
+    private TextView autoFlowValue, autoRotValue, autoPeriodValue, autoShapeValue, hueWobbleValue;
+    private TextView ambientDarkValue, ambientBrightValue, ambientLuxValue;
+    private SeekBar speedBar, widthABar, widthBBar, brightBar, rotSpeedBar, hueRateBar, edgeBlurBar, startHueBar, aaEdgeBar;
+    private SeekBar autoFlowBar, autoRotBar, autoPeriodBar, autoShapeBar, hueWobbleBar;
+    private SeekBar ambientDarkBar, ambientBrightBar, ambientLuxBar;
+    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout, ambientGain;
+    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel, ambientPanel;
     private View colorASwatch, colorBSwatch;
 
     @Override protected void onCreate(Bundle b) {
@@ -60,6 +64,70 @@ public final class SettingsActivity extends Activity {
             }
         });
 
+        ambientGain = new CheckBox(this);
+        ambientGain.setText(R.string.ambient_gain);
+        ambientGain.setTextColor(Ui.TEXT);
+        boolean hasLight = LightSensors.available(this);
+        ambientGain.setEnabled(hasLight);
+        ambientGain.setChecked(hasLight && Prefs.ambientGain(this));
+        LinearLayout.LayoutParams agLp = lp();
+        agLp.topMargin = Ui.dp(this, 16);
+        col.addView(ambientGain, agLp);
+        if (!hasLight) {
+            TextView missing = text(getString(R.string.ambient_unavailable), 13, Ui.DIM);
+            missing.setPadding(0, Ui.dp(this, 4), 0, 0);
+            col.addView(missing);
+        }
+        ambientPanel = new LinearLayout(this);
+        ambientPanel.setOrientation(LinearLayout.VERTICAL);
+        TextView ambientHint = text(getString(R.string.ambient_hint), 13, Ui.DIM);
+        ambientHint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+        ambientPanel.addView(ambientHint);
+        heading(ambientPanel, R.string.ambient_dark);
+        ambientDarkValue = text("", 14, Ui.DIM);
+        ambientPanel.addView(ambientDarkValue);
+        ambientDarkBar = seek(Scales.STEPS, Math.round(Prefs.ambientDark(this) * Scales.STEPS));
+        ambientPanel.addView(ambientDarkBar, lp());
+        ambientDarkBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = p / (float) Scales.STEPS;
+                if (fromUser) Prefs.setAmbientDark(SettingsActivity.this, v);
+                ambientDarkValue.setText(getString(R.string.ambient_gain_value, formatNum(v)));
+            }
+        });
+        ambientDarkValue.setText(getString(R.string.ambient_gain_value, formatNum(Prefs.ambientDark(this))));
+        heading(ambientPanel, R.string.ambient_bright);
+        ambientBrightValue = text("", 14, Ui.DIM);
+        ambientPanel.addView(ambientBrightValue);
+        ambientBrightBar = seek(Scales.STEPS, Math.round(Prefs.ambientBright(this) * Scales.STEPS));
+        ambientPanel.addView(ambientBrightBar, lp());
+        ambientBrightBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = p / (float) Scales.STEPS;
+                if (fromUser) Prefs.setAmbientBright(SettingsActivity.this, v);
+                ambientBrightValue.setText(getString(R.string.ambient_gain_value, formatNum(v)));
+            }
+        });
+        ambientBrightValue.setText(getString(R.string.ambient_gain_value, formatNum(Prefs.ambientBright(this))));
+        heading(ambientPanel, R.string.ambient_lux);
+        ambientLuxValue = text("", 14, Ui.DIM);
+        ambientPanel.addView(ambientLuxValue);
+        ambientLuxBar = seek(Scales.STEPS, Scales.progressFromLux(Prefs.ambientLux(this)));
+        ambientPanel.addView(ambientLuxBar, lp());
+        ambientLuxBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = Scales.luxFromProgress(p);
+                if (fromUser) Prefs.setAmbientLux(SettingsActivity.this, v);
+                ambientLuxValue.setText(getString(R.string.ambient_lux_value, formatNum(v)));
+            }
+        });
+        ambientLuxValue.setText(getString(R.string.ambient_lux_value, formatNum(Prefs.ambientLux(this))));
+        col.addView(ambientPanel, lp());
+        ambientGain.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setAmbientGain(this, on);
+            refreshAmbient();
+        });
+
         autoDrift = new CheckBox(this);
         autoDrift.setText(R.string.auto_drift);
         autoDrift.setTextColor(Ui.TEXT);
@@ -70,23 +138,65 @@ public final class SettingsActivity extends Activity {
 
         autoPanel = new LinearLayout(this);
         autoPanel.setOrientation(LinearLayout.VERTICAL);
-        heading(autoPanel, R.string.dist_scale);
-        distValue = text("", 14, Ui.DIM);
-        autoPanel.addView(distValue);
-        distBar = seek(Scales.STEPS, Scales.progressFromDist(Prefs.distScale(this)));
-        autoPanel.addView(distBar, lp());
-        distBar.setOnSeekBarChangeListener(new SimpleSeek() {
+        heading(autoPanel, R.string.auto_flow);
+        autoFlowValue = text("", 14, Ui.DIM);
+        autoPanel.addView(autoFlowValue);
+        autoFlowBar = seek(Scales.STEPS, Scales.progressFromAutoFlow(Prefs.autoFlowMax(this)));
+        autoPanel.addView(autoFlowBar, lp());
+        autoFlowBar.setOnSeekBarChangeListener(new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                float v = Scales.distFromProgress(p);
-                if (fromUser) Prefs.setDistScale(SettingsActivity.this, v);
-                refreshDist(v);
+                float v = Scales.autoFlowFromProgress(p);
+                if (fromUser) Prefs.setAutoFlowMax(SettingsActivity.this, v);
+                autoFlowValue.setText(getString(R.string.auto_flow_value, formatNum(v)));
             }
         });
-        autoHint = text("", 13, Ui.DIM);
+        autoFlowValue.setText(getString(R.string.auto_flow_value, formatNum(Prefs.autoFlowMax(this))));
+        heading(autoPanel, R.string.auto_rot);
+        autoRotValue = text("", 14, Ui.DIM);
+        autoPanel.addView(autoRotValue);
+        autoRotBar = seek(Scales.STEPS, Scales.progressFromAutoRot(Prefs.autoRotMax(this)));
+        autoPanel.addView(autoRotBar, lp());
+        autoRotBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = Scales.autoRotFromProgress(p);
+                if (fromUser) Prefs.setAutoRotMax(SettingsActivity.this, v);
+                autoRotValue.setText(getString(R.string.auto_rot_value, formatNum(v)));
+            }
+        });
+        autoRotValue.setText(getString(R.string.auto_rot_value, formatNum(Prefs.autoRotMax(this))));
+        heading(autoPanel, R.string.auto_period);
+        autoPeriodValue = text("", 14, Ui.DIM);
+        autoPanel.addView(autoPeriodValue);
+        autoPeriodBar = seek(Scales.STEPS, Scales.progressFromPeriod(Prefs.autoPeriodScale(this)));
+        autoPanel.addView(autoPeriodBar, lp());
+        autoPeriodBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = Scales.periodFromProgress(p);
+                if (fromUser) Prefs.setAutoPeriodScale(SettingsActivity.this, v);
+                autoPeriodValue.setText(periodLabel(v));
+            }
+        });
+        autoPeriodValue.setText(periodLabel(Prefs.autoPeriodScale(this)));
+        heading(autoPanel, R.string.auto_shape);
+        autoShapeValue = text("", 14, Ui.DIM);
+        autoPanel.addView(autoShapeValue);
+        autoShapeBar = seek(Scales.STEPS, Scales.progressFromShape(Prefs.autoShapeK(this)));
+        autoPanel.addView(autoShapeBar, lp());
+        autoShapeBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = Scales.shapeFromProgress(p);
+                if (fromUser) Prefs.setAutoShapeK(SettingsActivity.this, v);
+                autoShapeValue.setText(formatNum(v));
+            }
+        });
+        autoShapeValue.setText(formatNum(Prefs.autoShapeK(this)));
+        TextView shapeHint = text(getString(R.string.auto_shape_hint), 13, Ui.DIM);
+        shapeHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        autoPanel.addView(shapeHint);
+        autoHint = text(getString(R.string.auto_hint), 13, Ui.DIM);
         autoHint.setPadding(0, Ui.dp(this, 8), 0, 0);
         autoPanel.addView(autoHint);
         col.addView(autoPanel, lp());
-        refreshDist(Prefs.distScale(this));
 
         LinearLayout widthPanel = new LinearLayout(this);
         widthPanel.setOrientation(LinearLayout.VERTICAL);
@@ -254,6 +364,21 @@ public final class SettingsActivity extends Activity {
             }
         });
         hueRateValue.setText(hueRateLabel(Prefs.hueRate(this)));
+        heading(autoColorPanel, R.string.hue_wobble);
+        hueWobbleValue = text("", 14, Ui.DIM);
+        autoColorPanel.addView(hueWobbleValue);
+        hueWobbleBar = seek(Math.round(Prefs.HUE_WOBBLE_MAX), Math.round(Prefs.hueWobble(this)));
+        autoColorPanel.addView(hueWobbleBar, lp());
+        hueWobbleBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                if (fromUser) Prefs.setHueWobble(SettingsActivity.this, p);
+                hueWobbleValue.setText(getString(R.string.hue_wobble_value, formatNum(p)));
+            }
+        });
+        hueWobbleValue.setText(getString(R.string.hue_wobble_value, formatNum(Prefs.hueWobble(this))));
+        TextView wobbleHint = text(getString(R.string.hue_wobble_hint), 13, Ui.DIM);
+        wobbleHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        autoColorPanel.addView(wobbleHint);
         colorPanel.addView(autoColorPanel, lp());
 
         specColorPanel = new LinearLayout(this);
@@ -385,6 +510,7 @@ public final class SettingsActivity extends Activity {
         refreshEdgeBlur();
         refreshAa();
         refreshTapBlackout();
+        refreshAmbient();
     }
 
     private void refreshBrightness() {
@@ -441,16 +567,14 @@ public final class SettingsActivity extends Activity {
         touchHint.setText(on ? R.string.touch_hint_blackout : R.string.touch_hint);
     }
 
-    private void refreshDist(float scale) {
-        distValue.setText(getString(R.string.dist_scale_value, formatNum(scale)));
-        float flow = SmoothDrift.FLOW_MAX * scale;
-        float rot = SmoothDrift.ROT_MAX * scale;
-        autoHint.setText(getString(R.string.auto_hint,
-                signed(flow), formatNum(flow), signed(rot), formatNum(rot)));
+    private void refreshAmbient() {
+        boolean on = ambientGain.isEnabled() && ambientGain.isChecked();
+        ambientPanel.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
-    private static String signed(float v) {
-        return "-" + formatNum(v);
+    private String periodLabel(float scale) {
+        float sec = SmoothDrift.FLOW_T[0] * scale;
+        return getString(R.string.auto_period_value, formatNum(scale), formatNum(sec));
     }
 
     private String hueRateLabel(float degPerSec) {

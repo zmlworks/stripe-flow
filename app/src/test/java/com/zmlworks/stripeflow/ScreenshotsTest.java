@@ -15,6 +15,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Locale;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -28,8 +30,16 @@ import org.robolectric.annotation.GraphicsMode;
 @Config(sdk = 35, qualifiers = "w360dp-h800dp-port-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScreenshotsTest {
-    static final int W = 1080, H = 5400;
+    static final int W = 1080, H = 7000;
     static final File DIR = new File("build/reports/screens");
+
+    @Before public void pretendLightSensor() {
+        LightSensors.availableOverride = Boolean.TRUE;
+    }
+
+    @After public void clearLightSensorOverride() {
+        LightSensors.availableOverride = null;
+    }
 
     @Test public void settingsScreen() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
@@ -66,6 +76,20 @@ public class ScreenshotsTest {
         Bitmap bmp = drawActivity(a);
         assertTrue(countColor(bmp, Ui.TEXT) > 100);
         save(bmp, "settings-auto.png");
+        Prefs.sp(app).edit().clear().commit();
+    }
+
+    @Test public void settingsScreenAmbientGain() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setAmbientGain(app, true);
+        Prefs.setAmbientDark(app, 0.5f);
+        Prefs.setAmbientBright(app, 1f);
+        Prefs.setAmbientLux(app, 100f);
+        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        Bitmap bmp = drawActivity(a);
+        assertTrue(countColor(bmp, Ui.TEXT) > 100);
+        save(bmp, "settings-ambient.png");
         Prefs.sp(app).edit().clear().commit();
     }
 
@@ -116,7 +140,7 @@ public class ScreenshotsTest {
         int s = 512, blur = 64;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
-                StripePattern.SCHEME_BW, 1f, 0f, false, blur);
+                StripePattern.SCHEME_BW, 0f, false, blur);
         v.setCornerRadii(40, 40, 40, 40);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -230,7 +254,7 @@ public class ScreenshotsTest {
         long seed = 7L;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed, false,
-                StripePattern.SCHEME_COLOR, 1f, 0f);
+                StripePattern.SCHEME_COLOR, 0f);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);
@@ -271,7 +295,7 @@ public class ScreenshotsTest {
         float span = 360f / rate;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed, false,
-                StripePattern.SCHEME_COLOR, 1f, rate);
+                StripePattern.SCHEME_COLOR, rate);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);
@@ -353,7 +377,7 @@ public class ScreenshotsTest {
         int s = 320, r = 56, blur = 48;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
-                StripePattern.SCHEME_BW, 1f, 0f, false, blur);
+                StripePattern.SCHEME_BW, 0f, false, blur);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);
@@ -375,7 +399,7 @@ public class ScreenshotsTest {
     static Bitmap stripeShot(int s, boolean aa, int edgeBlur) {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
-                StripePattern.SCHEME_BW, 1f, 0f, aa, edgeBlur);
+                StripePattern.SCHEME_BW, 0f, aa, edgeBlur);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);

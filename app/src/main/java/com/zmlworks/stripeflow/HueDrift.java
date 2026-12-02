@@ -11,6 +11,7 @@ final class HueDrift {
     /** Degrees per second. 2 °/s is one full cycle in 3 minutes. */
     static final float RATE_MIN = 0f, RATE_MAX = 36f, RATE_DEFAULT = 2f;
     static final float WOBBLE_DEG = 30f;
+    static final float WOBBLE_MIN = 0f, WOBBLE_MAX = 90f;
     static final float[] T = {59f, 83f, 113f};
     static final float[] A = {0.50f, 0.32f, 0.18f};
     private static final int TAG_H0 = 0xC01;
@@ -30,9 +31,14 @@ final class HueDrift {
      * supplied by the caller instead of being taken from the seed.
      */
     static float hueDeg(float t, long seed, float rateDegPerSec, float startHueDeg) {
+        return hueDeg(t, seed, rateDegPerSec, startHueDeg, WOBBLE_DEG);
+    }
+
+    static float hueDeg(float t, long seed, float rateDegPerSec, float startHueDeg, float wobbleDeg) {
         if (rateDegPerSec <= 0f) return startHueDeg;
         if (t < 0f) t = 0f;
-        float wobble = WOBBLE_DEG * SlowNoise.wave(t, seed, T, A, TAG_W);
+        if (wobbleDeg <= 0f) return startHueDeg + rateDegPerSec * t;
+        float wobble = wobbleDeg * SlowNoise.wave(t, seed, T, A, TAG_W);
         return startHueDeg + rateDegPerSec * t + wobble;
     }
 }

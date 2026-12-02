@@ -122,17 +122,21 @@ public class SmoothDriftTest {
         assertTrue("rot after should be clearly thinner", afterRot < 0.5f * beforeRot);
     }
 
-    @Test public void scaledSpeedsStayInsideTheScaledRanges() {
-        float[] scales = {Prefs.DIST_MIN, 1f, 2.5f, Prefs.DIST_MAX};
+    @Test public void customMaxAndSlowerPeriodStayInsideTheChosenRange() {
         long seed = 7L;
-        for (float s : scales) {
-            for (int i = 0; i <= 4000; i++) {
-                float t = i * 0.25f;
-                float f = SmoothDrift.flowSpeed(t, seed) * s;
-                float r = SmoothDrift.rotSpeed(t, seed) * s;
-                assertTrue(f >= -SmoothDrift.FLOW_MAX * s - 1e-4f && f <= SmoothDrift.FLOW_MAX * s + 1e-4f);
-                assertTrue(r >= -SmoothDrift.ROT_MAX * s - 1e-4f && r <= SmoothDrift.ROT_MAX * s + 1e-4f);
-            }
+        float flowMax = 40f, rotMax = 10f, k = SmoothDrift.SHAPE_K, period = 2f;
+        for (int i = 0; i <= 4000; i++) {
+            float t = i * 0.25f;
+            float f = SmoothDrift.flowSpeed(t, seed, flowMax, k, period);
+            float r = SmoothDrift.rotSpeed(t, seed, rotMax, k, period);
+            assertTrue(f >= -flowMax - 1e-4f && f <= flowMax + 1e-4f);
+            assertTrue(r >= -rotMax - 1e-4f && r <= rotMax + 1e-4f);
+        }
+        // period 2× means the value at t equals the default-period value at t/2.
+        for (int i = 0; i <= 200; i++) {
+            float t = i * 1f;
+            assertEquals(SmoothDrift.flowSpeed(t / 2f, seed),
+                    SmoothDrift.flowSpeed(t, seed, SmoothDrift.FLOW_MAX, SmoothDrift.SHAPE_K, 2f), 1e-5f);
         }
     }
 }

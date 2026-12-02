@@ -22,7 +22,15 @@ final class Prefs {
     static final String AUTO_WIDTH_A = "auto_stripe_width_a";
     static final String AUTO_WIDTH_B = "auto_stripe_width_b";
     static final String COLOR = "color_scheme";
-    static final String DIST = "dist_scale";
+    static final String AUTO_FLOW = "auto_flow_max";
+    static final String AUTO_ROT = "auto_rot_max";
+    static final String AUTO_PERIOD = "auto_period_scale";
+    static final String AUTO_SHAPE = "auto_shape_k";
+    static final String HUE_WOBBLE = "hue_wobble_deg";
+    static final String AMBIENT = "ambient_gain";
+    static final String AMBIENT_DARK = "ambient_dark_gain";
+    static final String AMBIENT_BRIGHT = "ambient_bright_gain";
+    static final String AMBIENT_LUX = "ambient_pivot_lux";
     static final String HUE_RATE = "hue_rate_deg_s";
     static final String COLOR_SPECIFIED = "color_specified";
     static final String HUE_START_SET = "hue_start_set";
@@ -45,7 +53,11 @@ final class Prefs {
     /** +1 = against the normal, -1 = along the normal (down-right at the starting 45°). */
     static final int DIR_DOWN_RIGHT = -1, DIR_UP_LEFT = 1, DIR_DEFAULT = DIR_DOWN_RIGHT;
     static final int COLOR_BW = StripePattern.SCHEME_BW, COLOR_MODE = StripePattern.SCHEME_COLOR, COLOR_DEFAULT = COLOR_BW;
-    static final float DIST_MIN = 0.1f, DIST_MAX = 5f, DIST_DEFAULT = 1f;
+    static final float AUTO_FLOW_MIN = 0f, AUTO_FLOW_MAX = 100f, AUTO_FLOW_DEFAULT = SmoothDrift.FLOW_MAX;
+    static final float AUTO_ROT_MIN = 0f, AUTO_ROT_MAX = 30f, AUTO_ROT_DEFAULT = SmoothDrift.ROT_MAX;
+    static final float AUTO_PERIOD_MIN = 0.25f, AUTO_PERIOD_MAX = 4f, AUTO_PERIOD_DEFAULT = 1f;
+    static final float AUTO_SHAPE_MIN = 0.5f, AUTO_SHAPE_MAX = 5f, AUTO_SHAPE_DEFAULT = SmoothDrift.SHAPE_K;
+    static final float HUE_WOBBLE_MIN = HueDrift.WOBBLE_MIN, HUE_WOBBLE_MAX = HueDrift.WOBBLE_MAX, HUE_WOBBLE_DEFAULT = HueDrift.WOBBLE_DEG;
     static final float HUE_RATE_MIN = HueDrift.RATE_MIN, HUE_RATE_MAX = HueDrift.RATE_MAX, HUE_RATE_DEFAULT = HueDrift.RATE_DEFAULT;
     static final float HUE_START_DEFAULT = 0f;
     static final float COLOR_A_H_DEFAULT = 120f, COLOR_B_H_DEFAULT = 300f;
@@ -188,12 +200,76 @@ final class Prefs {
         sp(c).edit().putInt(COLOR, v == COLOR_MODE ? COLOR_MODE : COLOR_BW).apply();
     }
 
-    static float distScale(Context c) {
-        return clampF(sp(c).getFloat(DIST, DIST_DEFAULT), DIST_MIN, DIST_MAX);
+    static float autoFlowMax(Context c) {
+        return clampF(sp(c).getFloat(AUTO_FLOW, AUTO_FLOW_DEFAULT), AUTO_FLOW_MIN, AUTO_FLOW_MAX);
     }
 
-    static void setDistScale(Context c, float v) {
-        sp(c).edit().putFloat(DIST, clampF(v, DIST_MIN, DIST_MAX)).apply();
+    static void setAutoFlowMax(Context c, float v) {
+        sp(c).edit().putFloat(AUTO_FLOW, clampF(v, AUTO_FLOW_MIN, AUTO_FLOW_MAX)).apply();
+    }
+
+    static float autoRotMax(Context c) {
+        return clampF(sp(c).getFloat(AUTO_ROT, AUTO_ROT_DEFAULT), AUTO_ROT_MIN, AUTO_ROT_MAX);
+    }
+
+    static void setAutoRotMax(Context c, float v) {
+        sp(c).edit().putFloat(AUTO_ROT, clampF(v, AUTO_ROT_MIN, AUTO_ROT_MAX)).apply();
+    }
+
+    static float autoPeriodScale(Context c) {
+        return clampF(sp(c).getFloat(AUTO_PERIOD, AUTO_PERIOD_DEFAULT), AUTO_PERIOD_MIN, AUTO_PERIOD_MAX);
+    }
+
+    static void setAutoPeriodScale(Context c, float v) {
+        sp(c).edit().putFloat(AUTO_PERIOD, clampF(v, AUTO_PERIOD_MIN, AUTO_PERIOD_MAX)).apply();
+    }
+
+    static float autoShapeK(Context c) {
+        return clampF(sp(c).getFloat(AUTO_SHAPE, AUTO_SHAPE_DEFAULT), AUTO_SHAPE_MIN, AUTO_SHAPE_MAX);
+    }
+
+    static void setAutoShapeK(Context c, float v) {
+        sp(c).edit().putFloat(AUTO_SHAPE, clampF(v, AUTO_SHAPE_MIN, AUTO_SHAPE_MAX)).apply();
+    }
+
+    static float hueWobble(Context c) {
+        return clampF(sp(c).getFloat(HUE_WOBBLE, HUE_WOBBLE_DEFAULT), HUE_WOBBLE_MIN, HUE_WOBBLE_MAX);
+    }
+
+    static void setHueWobble(Context c, float v) {
+        sp(c).edit().putFloat(HUE_WOBBLE, clampF(v, HUE_WOBBLE_MIN, HUE_WOBBLE_MAX)).apply();
+    }
+
+    static boolean ambientGain(Context c) {
+        return sp(c).getBoolean(AMBIENT, false);
+    }
+
+    static void setAmbientGain(Context c, boolean v) {
+        sp(c).edit().putBoolean(AMBIENT, v).apply();
+    }
+
+    static float ambientDark(Context c) {
+        return clampF(sp(c).getFloat(AMBIENT_DARK, AmbientGain.DARK_DEFAULT), AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX);
+    }
+
+    static void setAmbientDark(Context c, float v) {
+        sp(c).edit().putFloat(AMBIENT_DARK, clampF(v, AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX)).apply();
+    }
+
+    static float ambientBright(Context c) {
+        return clampF(sp(c).getFloat(AMBIENT_BRIGHT, AmbientGain.BRIGHT_DEFAULT), AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX);
+    }
+
+    static void setAmbientBright(Context c, float v) {
+        sp(c).edit().putFloat(AMBIENT_BRIGHT, clampF(v, AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX)).apply();
+    }
+
+    static float ambientLux(Context c) {
+        return clampF(sp(c).getFloat(AMBIENT_LUX, AmbientGain.LUX_DEFAULT), AmbientGain.LUX_MIN, AmbientGain.LUX_MAX);
+    }
+
+    static void setAmbientLux(Context c, float v) {
+        sp(c).edit().putFloat(AMBIENT_LUX, clampF(v, AmbientGain.LUX_MIN, AmbientGain.LUX_MAX)).apply();
     }
 
     static float hueRate(Context c) {

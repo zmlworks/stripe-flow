@@ -2,8 +2,13 @@ package com.zmlworks.stripeflow;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
@@ -22,6 +27,21 @@ public final class StripeActivity extends Activity {
     private StripeView view;
     private boolean blackout;
     private boolean tapBlackout;
+    private boolean useAmbient;
+    private float ambientDark, ambientBright, ambientLux;
+    private SensorManager sensors;
+    private Sensor light;
+    private long lastLightMs;
+    private final SensorEventListener lightListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) {
+            if (blackout || view == null || e == null || e.values == null || e.values.length == 0) return;
+            long now = SystemClock.elapsedRealtime();
+            if (lastLightMs != 0L && now - lastLightMs < AmbientGain.SAMPLE_INTERVAL_MS) return;
+            lastLightMs = now;
+            view.setAmbientGain(AmbientGain.gain(e.values[0], ambientDark, ambientBright, ambientLux));
+        }
+        @Override public void onAccuracyChanged(Sensor s, int a) {}
+    };
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -35,6 +55,10 @@ public final class StripeActivity extends Activity {
         }
         w.setAttributes(lp);
         tapBlackout = Prefs.tapBlackout(this);
+        useAmbient = Prefs.ambientGain(this);
+        ambientDark = Prefs.ambientDark(this);
+        ambientBright = Prefs.ambientBright(this);
+        ambientLux = Prefs.ambientLux(this);
         view = new StripeView(this);
         setContentView(view);
         view.requestApplyInsets();
@@ -53,9 +77,11 @@ public final class StripeActivity extends Activity {
         applyStripeWindowFlags();
         if (view != null) view.requestApplyInsets();
         if (view != null && !blackout) view.setRunning(true);
+        startLight();
     }
 
     @Override protected void onPause() {
+        stopLight();
         if (view != null) view.setRunning(false);
         super.onPause();
     }
@@ -80,6 +106,7 @@ public final class StripeActivity extends Activity {
         blackout = true;
         if (view != null) view.setBlackout(true);
         applyStripeWindowFlags();
+        stopLight();
     }
 
     /**
@@ -101,6 +128,19 @@ public final class StripeActivity extends Activity {
                 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 : Prefs.windowBrightness(this);
         w.setAttributes(lp);
+    }
+
+    private void startLight() {
+        if (!useAmbient || blackout) return;
+        if (sensors == null) sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensors == null) return;
+        if (light == null) light = sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+        if (light == null) return;
+        sensors.registerListener(lightListener, light, AmbientGain.SAMPLE_INTERVAL_US);
+    }
+
+    private void stopLight() {
+        if (sensors != null) sensors.unregisterListener(lightListener);
     }
 
     @SuppressWarnings("deprecation")

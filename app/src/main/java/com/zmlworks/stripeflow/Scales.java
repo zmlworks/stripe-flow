@@ -35,16 +35,62 @@ final class Scales {
         return Math.round(STEPS * (float) Math.cbrt(degPerSec / Prefs.ROT_MAX));
     }
 
-    static float distFromProgress(int progress) {
+    static float unit(int progress) {
         float t = progress / (float) STEPS;
         if (t < 0f) t = 0f;
         if (t > 1f) t = 1f;
-        return Prefs.DIST_MIN * (float) Math.pow(Prefs.DIST_MAX / Prefs.DIST_MIN, t);
+        return t;
     }
 
-    static int progressFromDist(float scale) {
-        scale = Prefs.clampF(scale, Prefs.DIST_MIN, Prefs.DIST_MAX);
-        double u = Math.log(scale / Prefs.DIST_MIN) / Math.log(Prefs.DIST_MAX / Prefs.DIST_MIN);
+    static float autoFlowFromProgress(int progress) {
+        float t = unit(progress);
+        return Prefs.AUTO_FLOW_MAX * t * t;
+    }
+
+    static int progressFromAutoFlow(float v) {
+        v = Prefs.clampF(v, Prefs.AUTO_FLOW_MIN, Prefs.AUTO_FLOW_MAX);
+        return Math.round(STEPS * (float) Math.sqrt(v / Prefs.AUTO_FLOW_MAX));
+    }
+
+    static float autoRotFromProgress(int progress) {
+        float t = unit(progress);
+        return Prefs.AUTO_ROT_MAX * t * t * t;
+    }
+
+    static int progressFromAutoRot(float v) {
+        v = Prefs.clampF(v, Prefs.AUTO_ROT_MIN, Prefs.AUTO_ROT_MAX);
+        return Math.round(STEPS * (float) Math.cbrt(v / Prefs.AUTO_ROT_MAX));
+    }
+
+    static float periodFromProgress(int progress) {
+        float t = unit(progress);
+        return Prefs.AUTO_PERIOD_MIN * (float) Math.pow(Prefs.AUTO_PERIOD_MAX / Prefs.AUTO_PERIOD_MIN, t);
+    }
+
+    static int progressFromPeriod(float scale) {
+        scale = Prefs.clampF(scale, Prefs.AUTO_PERIOD_MIN, Prefs.AUTO_PERIOD_MAX);
+        double u = Math.log(scale / Prefs.AUTO_PERIOD_MIN) / Math.log(Prefs.AUTO_PERIOD_MAX / Prefs.AUTO_PERIOD_MIN);
+        return Math.round(STEPS * (float) u);
+    }
+
+    static float shapeFromProgress(int progress) {
+        return Prefs.AUTO_SHAPE_MIN + unit(progress) * (Prefs.AUTO_SHAPE_MAX - Prefs.AUTO_SHAPE_MIN);
+    }
+
+    static int progressFromShape(float k) {
+        k = Prefs.clampF(k, Prefs.AUTO_SHAPE_MIN, Prefs.AUTO_SHAPE_MAX);
+        float t = (k - Prefs.AUTO_SHAPE_MIN) / (Prefs.AUTO_SHAPE_MAX - Prefs.AUTO_SHAPE_MIN);
+        return Math.round(STEPS * t);
+    }
+
+    static float luxFromProgress(int progress) {
+        float t = unit(progress);
+        return AmbientGain.LUX_MIN * (float) Math.pow(AmbientGain.LUX_MAX / AmbientGain.LUX_MIN, t);
+    }
+
+    static int progressFromLux(float lux) {
+        lux = Prefs.clampF(lux, AmbientGain.LUX_MIN, AmbientGain.LUX_MAX);
+        double u = Math.log(lux / AmbientGain.LUX_MIN) / Math.log(AmbientGain.LUX_MAX / AmbientGain.LUX_MIN);
         return Math.round(STEPS * (float) u);
     }
 

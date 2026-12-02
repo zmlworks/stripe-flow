@@ -33,9 +33,16 @@ final class SmoothDrift {
 
     /** Odd, monotone map of u in [-1, 1] onto [-1, 1], finite slope at 0. */
     static float shape(float u) {
+        return shape(u, SHAPE_K);
+    }
+
+    static float shape(float u, float k) {
         if (u <= -1f) return -1f;
         if (u >= 1f) return 1f;
-        return (float) Math.tanh(SHAPE_K * u) / SHAPE_DEN;
+        if (k < 0.01f) k = 0.01f;
+        float den = (float) Math.tanh(k);
+        if (den <= 0f) return u;
+        return (float) Math.tanh(k * u) / den;
     }
 
     /** Unshaped sine-sum in [-1, 1], used to compare time spent near zero. */
@@ -48,15 +55,39 @@ final class SmoothDrift {
     }
 
     static float flowSpeed(float t, long seed) {
-        return FLOW_MAX * shape(rawFlowUnit(t, seed));
+        return flowSpeed(t, seed, FLOW_MAX, SHAPE_K, 1f);
     }
 
     static float rotSpeed(float t, long seed) {
-        return ROT_MAX * shape(rawRotUnit(t, seed));
+        return rotSpeed(t, seed, ROT_MAX, SHAPE_K, 1f);
+    }
+
+    /**
+     * {@code periodScale} stretches the sine periods (1 is the built-in
+     * tens of seconds). Time is divided by the scale so 2× lasts twice as long.
+     */
+    static float flowSpeed(float t, long seed, float flowMax, float shapeK, float periodScale) {
+        return flowMax * shape(rawFlowUnit(scaledTime(t, periodScale), seed), shapeK);
+    }
+
+    static float rotSpeed(float t, long seed, float rotMax, float shapeK, float periodScale) {
+        return rotMax * shape(rawRotUnit(scaledTime(t, periodScale), seed), shapeK);
+    }
+
+    static float scaledTime(float t, float periodScale) {
+        if (periodScale <= 0f) return t;
+        return t / periodScale;
     }
 
     /** Slope of {@link #shape} at 0: k / tanh(k). */
     static float shapeSlopeAtZero() {
-        return SHAPE_K / SHAPE_DEN;
+        return shapeSlopeAtZero(SHAPE_K);
+    }
+
+    static float shapeSlopeAtZero(float k) {
+        if (k < 0.01f) k = 0.01f;
+        float den = (float) Math.tanh(k);
+        if (den <= 0f) return 1f;
+        return k / den;
     }
 }
