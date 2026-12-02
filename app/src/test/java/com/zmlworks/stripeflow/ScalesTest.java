@@ -40,23 +40,7 @@ public class ScalesTest {
         assertTrue(Scales.rotFromProgress(Scales.STEPS / 5) < 1f);
     }
 
-    @Test public void autoPeriodIsLogarithmicAndDefaultsToOne() {
-        assertEquals(Prefs.AUTO_PERIOD_MIN, Scales.periodFromProgress(0), 1e-5f);
-        assertEquals(Prefs.AUTO_PERIOD_MAX, Scales.periodFromProgress(Scales.STEPS), 1e-4f);
-        assertEquals(1f, Scales.periodFromProgress(Scales.progressFromPeriod(1f)), 0.02f);
-        int mid = Scales.STEPS / 2;
-        float midV = Scales.periodFromProgress(mid);
-        // Geometric mid of 0.25 and 4 is 1, which is also the default.
-        assertEquals(1f, midV, 0.02f);
-    }
-
-    @Test public void autoFlowAndRotAndLuxRoundTrip() {
-        assertEquals(0f, Scales.autoFlowFromProgress(0), 0f);
-        assertEquals(Prefs.AUTO_FLOW_MAX, Scales.autoFlowFromProgress(Scales.STEPS), 0.01f);
-        assertEquals(20f, Scales.autoFlowFromProgress(Scales.progressFromAutoFlow(20f)), 0.15f);
-        assertEquals(0f, Scales.autoRotFromProgress(0), 0f);
-        assertEquals(Prefs.AUTO_ROT_MAX, Scales.autoRotFromProgress(Scales.STEPS), 0.01f);
-        assertEquals(5f, Scales.autoRotFromProgress(Scales.progressFromAutoRot(5f)), 0.08f);
+    @Test public void ambientAndCornerAndShapeRoundTrip() {
         assertEquals(1f, Scales.ambientMultFromProgress(Scales.progressFromAmbientMult(1f)), 0.02f);
         assertEquals(AmbientBrightness.MULT_MIN, Scales.ambientMultFromProgress(0), 1e-5f);
         assertEquals(AmbientBrightness.MULT_MAX, Scales.ambientMultFromProgress(Scales.STEPS), 1e-4f);

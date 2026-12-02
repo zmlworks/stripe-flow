@@ -36,12 +36,14 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private float rotDegPerSec = Prefs.ROT_DEFAULT;
     private int rotDir = Prefs.ROT_DIR_DEFAULT;
     private boolean wander;
-    private boolean auto;
+    private boolean speedWobble;
+    private boolean rotWobble;
     private int colorScheme = StripePattern.SCHEME_BW;
-    private float autoFlowMax = Prefs.AUTO_FLOW_DEFAULT;
-    private float autoRotMax = Prefs.AUTO_ROT_DEFAULT;
-    private float autoShapeK = Prefs.AUTO_SHAPE_DEFAULT;
-    private float autoPeriodScale = Prefs.AUTO_PERIOD_DEFAULT;
+    private float autoFlowMax;
+    private float autoRotMax;
+    private float speedShapeK = Prefs.SHAPE_DEFAULT;
+    private float rotShapeK = Prefs.SHAPE_DEFAULT;
+    private float axisShapeK = Prefs.SHAPE_DEFAULT;
     private float hueRate = Prefs.HUE_RATE_DEFAULT;
     private float hueWobble = Prefs.HUE_WOBBLE_DEFAULT;
     private boolean colorSpecified;
@@ -59,6 +61,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private int forceRadiusPx;
     private int osTl, osTr, osBr, osBl;
     private boolean blurCutout;
+    private int cutoutBlurPx;
     private Rect[] cutouts = new Rect[0];
     private final EdgeFade edgeFade = new EdgeFade();
     private int cornerTl, cornerTr, cornerBr, cornerBl;
@@ -91,27 +94,21 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     }
 
     void applyPrefs(Context c) {
-        boolean auto = Prefs.autoDrift(c);
         int fade = Prefs.edgeBlur(c) ? Prefs.edgeBlurWidth(c) : 0;
-        if (auto) {
-            configure(Prefs.autoWidthA(c), Prefs.autoWidthB(c), 0f, Prefs.DIR_DEFAULT,
-                    true, 0f, Prefs.ROT_CW, true, System.nanoTime(), true,
-                    Prefs.colorScheme(c), Prefs.hueRate(c),
-                    Prefs.antiAlias(c), fade, Prefs.aaEdge(c), Prefs.aaWhitePriority(c));
-        } else {
-            configure(Prefs.widthA(c), Prefs.widthB(c), Prefs.speed(c), Prefs.direction(c),
-                    Prefs.rotate(c), Prefs.rotateSpeed(c), Prefs.rotateDir(c),
-                    Prefs.wander(c), System.nanoTime(), false,
-                    Prefs.colorScheme(c), Prefs.hueRate(c),
-                    Prefs.antiAlias(c), fade, Prefs.aaEdge(c), Prefs.aaWhitePriority(c));
-        }
-        setAutoMotion(Prefs.autoFlowMax(c), Prefs.autoRotMax(c), Prefs.autoShapeK(c),
-                Prefs.autoPeriodScale(c));
+        long seed = System.nanoTime();
+        configure(Prefs.widthA(c), Prefs.widthB(c), Prefs.speed(c), Prefs.direction(c),
+                Prefs.rotate(c), Prefs.rotateSpeed(c), Prefs.rotateDir(c),
+                Prefs.axisWobble(c), seed, false,
+                Prefs.colorScheme(c), Prefs.hueRate(c),
+                Prefs.antiAlias(c), fade, Prefs.aaEdge(c), Prefs.aaWhitePriority(c));
+        setMotionWobble(Prefs.speedWobble(c), Prefs.rotWobble(c), Prefs.axisWobble(c),
+                Prefs.speedShapeK(c), Prefs.rotShapeK(c), Prefs.axisShapeK(c));
         this.hueWobble = Prefs.hueWobble(c);
         this.cornerScale = Prefs.edgeCornerScale(c);
         this.forceCorner = Prefs.edgeForceCorner(c);
         this.forceRadiusPx = Prefs.edgeForceRadiusPx(c);
         this.blurCutout = Prefs.edgeCutout(c);
+        this.cutoutBlurPx = Prefs.edgeCutoutWidth(c);
         this.blackoutColor = Prefs.blackoutColor(c);
         applyEffectiveCorners();
         applyColorStyle(Prefs.colorSpecified(c), Prefs.startHueSet(c), Prefs.startHue(c),
@@ -148,15 +145,13 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
                    boolean wander, long wanderSeed, boolean auto, int colorScheme,
                    float hueRate, boolean antiAlias, int edgeBlurPx,
                    float aaEdgePx, boolean aaWhitePriority) {
-        this.auto = auto;
         this.colorScheme = colorScheme == StripePattern.SCHEME_COLOR
                 ? StripePattern.SCHEME_COLOR : StripePattern.SCHEME_BW;
         this.hueRate = Prefs.clampF(hueRate, Prefs.HUE_RATE_MIN, Prefs.HUE_RATE_MAX);
         this.hueWobble = Prefs.HUE_WOBBLE_DEFAULT;
-        this.autoFlowMax = Prefs.AUTO_FLOW_DEFAULT;
-        this.autoRotMax = Prefs.AUTO_ROT_DEFAULT;
-        this.autoShapeK = Prefs.AUTO_SHAPE_DEFAULT;
-        this.autoPeriodScale = Prefs.AUTO_PERIOD_DEFAULT;
+        this.speedShapeK = Prefs.SHAPE_DEFAULT;
+        this.rotShapeK = Prefs.SHAPE_DEFAULT;
+        this.axisShapeK = Prefs.SHAPE_DEFAULT;
         this.colorSpecified = false;
         this.startHueSet = false;
         this.startHue = Prefs.HUE_START_DEFAULT;
@@ -175,12 +170,20 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.aaWhitePriority = aaWhitePriority;
         this.edgeBlurPx = Prefs.clamp(edgeBlurPx, Prefs.EDGE_BLUR_MIN, Prefs.EDGE_BLUR_MAX);
         this.speed = speedPxPerSec;
-        this.direction = direction >= 0 ? 1 : -1;
+        this.wanderSeed = wanderSeed;
+        if (direction == Prefs.DIR_RANDOM) {
+            this.direction = (wanderSeed & 1L) == 0L ? 1 : -1;
+        } else {
+            this.direction = direction >= 0 ? 1 : -1;
+        }
         this.rotate = rotate || auto;
         this.rotDegPerSec = Prefs.clampF(rotDegPerSec, Prefs.ROT_MIN, Prefs.ROT_MAX);
         this.rotDir = rotDir < 0 ? Prefs.ROT_CCW : Prefs.ROT_CW;
         this.wander = wander || auto;
-        this.wanderSeed = wanderSeed;
+        this.speedWobble = auto;
+        this.rotWobble = auto;
+        this.autoFlowMax = this.speed;
+        this.autoRotMax = this.rotDegPerSec;
         if (tile != null) tile.recycle();
         tile = StripePattern.tile(this.widthA, this.widthB, this.antiAlias,
                 this.aaEdgePx, this.aaWhitePriority);
@@ -225,25 +228,22 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         float t = elapsedNanos / 1_000_000_000f;
         if (t < 0f) t = 0f;
         int vw = Math.max(1, getWidth()), vh = Math.max(1, getHeight());
+        if (speedWobble || rotWobble) advanceAuto(t);
+        float flowOff = speedWobble ? autoFlowOff : (direction >= 0 ? 1f : -1f) * speed * t;
         float ang;
-        float flowOff;
-        if (auto) {
-            advanceAuto(t);
+        if (rotWobble) {
             ang = autoAng;
-            flowOff = autoFlowOff;
-            PivotWander.position(SmoothDrift.scaledTime(t, autoPeriodScale), vw, vh, wanderSeed, pivot);
         } else {
             ang = StripePattern.BASE_ANGLE_RAD;
             if (rotate) {
                 ang += rotDir * (float) Math.toRadians(rotDegPerSec) * t;
             }
-            flowOff = (direction >= 0 ? 1f : -1f) * speed * t;
-            if (rotate && wander) {
-                PivotWander.position(t, vw, vh, wanderSeed, pivot);
-            } else {
-                pivot[0] = vw / 2f;
-                pivot[1] = vh / 2f;
-            }
+        }
+        if (wander) {
+            PivotWander.position(t, vw, vh, wanderSeed, pivot, axisShapeK);
+        } else {
+            pivot[0] = vw / 2f;
+            pivot[1] = vh / 2f;
         }
         if (!havePivot) {
             prevPivot[0] = pivot[0];
@@ -273,11 +273,18 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     float aaEdgePx() { return aaEdgePx; }
     boolean aaWhitePriority() { return aaWhitePriority; }
 
-    void setAutoMotion(float flowMax, float rotMax, float shapeK, float periodScale) {
-        autoFlowMax = Prefs.clampF(flowMax, Prefs.AUTO_FLOW_MIN, Prefs.AUTO_FLOW_MAX);
-        autoRotMax = Prefs.clampF(rotMax, Prefs.AUTO_ROT_MIN, Prefs.AUTO_ROT_MAX);
-        autoShapeK = Prefs.clampF(shapeK, Prefs.AUTO_SHAPE_MIN, Prefs.AUTO_SHAPE_MAX);
-        autoPeriodScale = Prefs.clampF(periodScale, Prefs.AUTO_PERIOD_MIN, Prefs.AUTO_PERIOD_MAX);
+    void setMotionWobble(boolean speedOn, boolean rotOn, boolean axisOn,
+                         float speedK, float rotK, float axisK) {
+        this.speedWobble = speedOn;
+        this.rotWobble = rotOn;
+        this.wander = axisOn;
+        this.speedShapeK = Prefs.clampF(speedK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
+        this.rotShapeK = Prefs.clampF(rotK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
+        this.axisShapeK = Prefs.clampF(axisK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
+        this.autoFlowMax = this.speed;
+        this.autoRotMax = this.rotDegPerSec;
+        if (rotOn) this.rotate = true;
+        resetAutoMotion();
     }
 
     void setHueWobble(float deg) {
@@ -377,9 +384,13 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
 
     private void stepAuto(float dt) {
         float mid = autoT + 0.5f * dt;
-        autoFlowOff += SmoothDrift.flowSpeed(mid, wanderSeed, autoFlowMax, autoShapeK, autoPeriodScale) * dt;
-        autoAng += (float) Math.toRadians(
-                SmoothDrift.rotSpeed(mid, wanderSeed, autoRotMax, autoShapeK, autoPeriodScale)) * dt;
+        if (speedWobble) {
+            autoFlowOff += SmoothDrift.flowSpeed(mid, wanderSeed, autoFlowMax, speedShapeK, 1f) * dt;
+        }
+        if (rotWobble) {
+            autoAng += (float) Math.toRadians(
+                    SmoothDrift.rotSpeed(mid, wanderSeed, autoRotMax, rotShapeK, 1f)) * dt;
+        }
         autoT += dt;
     }
 
@@ -473,6 +484,15 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         if (!on) cutouts = new Rect[0];
         invalidate();
     }
+
+    void setCutoutBlurPx(int px) {
+        int v = Prefs.clamp(px, Prefs.EDGE_BLUR_MIN, Prefs.EDGE_BLUR_MAX);
+        if (v == cutoutBlurPx) return;
+        cutoutBlurPx = v;
+        invalidate();
+    }
+
+    int cutoutBlurPx() { return cutoutBlurPx; }
 
     void setCutouts(Rect[] rects) {
         if (rects == null || rects.length == 0) {
@@ -596,10 +616,11 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
             return;
         }
         c.drawPaint(paint);
-        if (edgeBlurPx > 0) {
+        int cFade = blurCutout ? cutoutBlurPx : 0;
+        if (edgeBlurPx > 0 || cFade > 0) {
             int vw = getWidth(), vh = getHeight();
             edgeFade.ensure(vw, vh, edgeBlurPx, cornerTl, cornerTr, cornerBr, cornerBl,
-                    blurCutout ? cutouts : null);
+                    blurCutout ? cutouts : null, cFade);
             if (edgeFade.color() == 0) syncEdgeFadeColor(Float.isNaN(lastHue) ? 0f : lastHue, true);
             edgeFade.draw(c);
         }

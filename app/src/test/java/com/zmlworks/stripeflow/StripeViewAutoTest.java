@@ -22,7 +22,7 @@ public class StripeViewAutoTest {
         int width = 12;
         StripeView v = view();
         long seed = 7L;
-        v.configure(width, width, 300f, Prefs.DIR_UP_LEFT, false, 90f, Prefs.ROT_CCW, false, seed, true, StripePattern.SCHEME_BW);
+        v.configure(width, width, SmoothDrift.FLOW_MAX, Prefs.DIR_UP_LEFT, false, SmoothDrift.ROT_MAX, Prefs.ROT_CCW, false, seed, true, StripePattern.SCHEME_BW);
 
         long dtNs = 1_000_000_000L / 60L;
         float dt = 1f / 60f;

@@ -26,7 +26,8 @@ import android.view.WindowManager;
 public final class StripeActivity extends Activity {
     private StripeView view;
     private boolean blackout;
-    private boolean tapBlackout;
+    private boolean solidColor;
+    private boolean solidUseBrightness;
     private boolean useAmbient;
     private float ambientMult;
     private float ambientLuxSmoothed = Float.NaN;
@@ -35,7 +36,7 @@ public final class StripeActivity extends Activity {
     private long lastLightMs;
     private final SensorEventListener lightListener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent e) {
-            if (blackout || e == null || e.values == null || e.values.length == 0) return;
+            if ((blackout && !solidUseBrightness) || e == null || e.values == null || e.values.length == 0) return;
             long now = SystemClock.elapsedRealtime();
             if (lastLightMs != 0L && now - lastLightMs < AmbientBrightness.SAMPLE_INTERVAL_MS) return;
             lastLightMs = now;
@@ -56,8 +57,9 @@ public final class StripeActivity extends Activity {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
         w.setAttributes(lp);
-        tapBlackout = Prefs.tapBlackout(this);
-        useAmbient = Prefs.ambientBrightness(this) && LightSensors.available(this);
+        solidColor = Prefs.solidColor(this);
+        solidUseBrightness = Prefs.solidUseBrightness(this);
+        useAmbient = Prefs.setBrightness(this) && Prefs.ambientBrightness(this) && LightSensors.available(this);
         ambientMult = Prefs.ambientMult(this);
         view = new StripeView(this);
         setContentView(view);
@@ -89,7 +91,7 @@ public final class StripeActivity extends Activity {
 
     @Override public boolean onTouchEvent(MotionEvent ev) {
         if (ev.getAction() == MotionEvent.ACTION_DOWN) {
-            if (!tapBlackout || blackout) finish();
+            if (!solidColor || blackout) finish();
             else enterBlackout();
             return true;
         }
@@ -107,12 +109,13 @@ public final class StripeActivity extends Activity {
         blackout = true;
         if (view != null) view.setBlackout(true);
         applyStripeWindowFlags();
-        stopLight();
+        if (!needsLight()) stopLight();
     }
 
     /**
-     * In blackout, drop FLAG_KEEP_SCREEN_ON and any brightness override so the
-     * phone's normal timeout and lock apply. Restored while the stripes run.
+     * In the solid-color cover, drop FLAG_KEEP_SCREEN_ON so the phone's
+     * normal timeout and lock apply. Brightness is left at the OS value
+     * unless "use brightness tab settings" is on.
      */
     private void applyStripeWindowFlags() {
         Window w = getWindow();
@@ -130,12 +133,23 @@ public final class StripeActivity extends Activity {
     }
 
     private float currentWindowBrightness() {
-        if (blackout) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (blackout && !solidUseBrightness) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        return stripeBrightness();
+    }
+
+    private float stripeBrightness() {
+        if (!Prefs.setBrightness(this)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         if (useAmbient) {
             if (Float.isNaN(ambientLuxSmoothed)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             return AmbientBrightness.windowBrightness(ambientLuxSmoothed, ambientMult);
         }
-        return Prefs.windowBrightness(this);
+        return Prefs.brightness(this);
+    }
+
+    private boolean needsLight() {
+        if (!useAmbient) return false;
+        if (blackout && !solidUseBrightness) return false;
+        return true;
     }
 
     private void restoreSystemBrightness() {
@@ -147,7 +161,7 @@ public final class StripeActivity extends Activity {
     }
 
     private void startLight() {
-        if (!useAmbient || blackout) return;
+        if (!needsLight()) return;
         if (sensors == null) sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensors == null) return;
         if (light == null) light = sensors.getDefaultSensor(Sensor.TYPE_LIGHT);

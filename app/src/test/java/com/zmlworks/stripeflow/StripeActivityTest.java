@@ -29,13 +29,13 @@ public class StripeActivityTest {
 
     private static void enableBlackout() {
         android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.setTapBlackout(app, true);
+        Prefs.setSolidColor(app, true);
     }
 
     @Test public void firstTapReturnsToSettingsWhenBlackoutIsOff() {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        assertFalse(Prefs.tapBlackout(app));
+        assertFalse(Prefs.solidColor(app));
         ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
         StripeActivity a = c.get();
         a.dispatchTouchEvent(down(12f, 20f));
@@ -114,9 +114,9 @@ public class StripeActivityTest {
     @Test public void windowUsesCustomBrightnessUntilBlackout() {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setUseSystemBrightness(app, false);
-        Prefs.setBrightness(app, 0.25f);
-        Prefs.setTapBlackout(app, true);
+        Prefs.setSetBrightness(app, true);
+        Prefs.setBrightnessValue(app, 0.25f);
+        Prefs.setSolidColor(app, true);
         ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
         StripeActivity a = c.get();
         assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
@@ -125,7 +125,7 @@ public class StripeActivityTest {
                 a.getWindow().getAttributes().screenBrightness, 0f);
         c.pause().destroy();
 
-        Prefs.setUseSystemBrightness(app, true);
+        Prefs.setSetBrightness(app, false);
         ActivityController<StripeActivity> c2 = Robolectric.buildActivity(StripeActivity.class).setup();
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
                 c2.get().getWindow().getAttributes().screenBrightness, 0.0001f);
@@ -134,7 +134,7 @@ public class StripeActivityTest {
     @Test public void blackoutFillsTheChosenColour() {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setTapBlackout(app, true);
+        Prefs.setSolidColor(app, true);
         Prefs.setBlackoutH(app, 210f);
         Prefs.setBlackoutS(app, 1f);
         Prefs.setBlackoutV(app, 1f);
@@ -155,15 +155,15 @@ public class StripeActivityTest {
         assertEquals(want | 0xFF000000, bmp.getPixel(2, 2) | 0);
         // Default remains black when HSV is left at 0.
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setTapBlackout(app, true);
+        Prefs.setSolidColor(app, true);
         assertEquals(Color.BLACK, Prefs.blackoutColor(app) | 0);
     }
 
     @Test public void pauseRestoresSystemBrightness() {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setUseSystemBrightness(app, false);
-        Prefs.setBrightness(app, 0.4f);
+        Prefs.setSetBrightness(app, true);
+        Prefs.setBrightnessValue(app, 0.4f);
         ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
         StripeActivity a = c.get();
         assertEquals(0.4f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
@@ -192,4 +192,20 @@ public class StripeActivityTest {
         }
         throw new AssertionError("StripeView not found in " + inner);
     }
+    @Test public void solidUseBrightnessKeepsWindowBrightness() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setSetBrightness(app, true);
+        Prefs.setBrightnessValue(app, 0.25f);
+        Prefs.setSolidColor(app, true);
+        Prefs.setSolidUseBrightness(app, true);
+        ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
+        StripeActivity a = c.get();
+        assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
+        a.dispatchTouchEvent(down(1f, 1f));
+        assertTrue(a.blackout());
+        assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
+        c.pause().destroy();
+    }
 }
+

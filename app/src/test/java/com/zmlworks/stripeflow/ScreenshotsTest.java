@@ -44,111 +44,92 @@ public class ScreenshotsTest {
     @Test public void settingsScreen() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setWidthA(app, 3);
-        Prefs.setWidthB(app, 8);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         Bitmap bmp = drawActivity(a);
         assertNotEquals(0, countColor(bmp, Ui.BG));
         assertTrue(countColor(bmp, Ui.TEXT) > 100);
         save(bmp, "settings.png");
-    }
-
-    @Test public void settingsScreenWithRotation() throws Exception {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.sp(app).edit().clear().commit();
-        Prefs.setRotate(app, true);
-        Prefs.setWander(app, true);
-        Prefs.setRotateSpeed(app, 0.5f);
-        Prefs.setWidthA(app, 8);
-        Prefs.setWidthB(app, 8);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        Bitmap bmp = drawActivity(a);
-        assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-rotate.png");
         Prefs.sp(app).edit().clear().commit();
     }
 
-    @Test public void settingsScreenAutoDrift() throws Exception {
+    @Test public void settingsBrightnessTab() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setAutoDrift(app, true);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        Bitmap bmp = drawActivity(a);
-        assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-auto.png");
-        Prefs.sp(app).edit().clear().commit();
-    }
-
-    @Test public void settingsScreenAmbientBrightness() throws Exception {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.sp(app).edit().clear().commit();
+        Prefs.setSetBrightness(app, true);
         Prefs.setAmbientBrightness(app, true);
         Prefs.setAmbientMult(app, 1.3f);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        a.showTab(Prefs.TAB_BRIGHTNESS);
         Bitmap bmp = drawActivity(a);
         assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-ambient.png");
+        save(bmp, "settings-brightness.png");
         Prefs.sp(app).edit().clear().commit();
     }
 
-    @Test public void settingsScreenBlackoutColor() throws Exception {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.sp(app).edit().clear().commit();
-        Prefs.setTapBlackout(app, true);
-        Prefs.setBlackoutH(app, 0f);
-        Prefs.setBlackoutS(app, 0f);
-        Prefs.setBlackoutV(app, 0f);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        Bitmap bmp = drawActivity(a);
-        assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-blackout.png");
-        Prefs.sp(app).edit().clear().commit();
-    }
-
-    @Test public void settingsScreenColorMode() throws Exception {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.sp(app).edit().clear().commit();
-        Prefs.setColorScheme(app, Prefs.COLOR_MODE);
-        Prefs.setHueRate(app, Prefs.HUE_RATE_DEFAULT);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        Bitmap bmp = drawActivity(a);
-        assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-color.png");
-        Prefs.sp(app).edit().clear().commit();
-    }
-
-    @Test public void settingsScreenColorSpecified() throws Exception {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        Prefs.sp(app).edit().clear().commit();
-        Prefs.setColorScheme(app, Prefs.COLOR_MODE);
-        Prefs.setColorSpecified(app, true);
-        Prefs.setColorAH(app, 120f);
-        Prefs.setColorBH(app, 300f);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
-        Bitmap bmp = drawActivity(a);
-        assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        int green = StripePattern.colorAtHsv(120f, 1f, 1f);
-        assertTrue("swatch green missing", countColor(bmp, green) > 10);
-        save(bmp, "settings-color-specified.png");
-        Prefs.sp(app).edit().clear().commit();
-    }
-
-    @Test public void settingsScreenAaAndEdgeBlur() throws Exception {
+    @Test public void settingsColorTab() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
         Prefs.setWidthA(app, 3);
         Prefs.setWidthB(app, 8);
+        Prefs.setColorScheme(app, Prefs.COLOR_MODE);
+        Prefs.setColorSpecified(app, true);
+        Prefs.setColorAH(app, 120f);
+        Prefs.setColorBH(app, 300f);
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        a.showTab(Prefs.TAB_COLOR);
+        Bitmap bmp = drawActivity(a);
+        assertTrue(countColor(bmp, Ui.TEXT) > 100);
+        int green = StripePattern.colorAtHsv(120f, 1f, 1f);
+        assertTrue("swatch green missing", countColor(bmp, green) > 10);
+        save(bmp, "settings-color.png");
+        Prefs.sp(app).edit().clear().commit();
+    }
+
+    @Test public void settingsMotionTab() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setSpeed(app, 20);
+        Prefs.setSpeedWobble(app, true);
+        Prefs.setRotate(app, true);
+        Prefs.setRotWobble(app, true);
+        Prefs.setAxisWobble(app, true);
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        a.showTab(Prefs.TAB_MOTION);
+        Bitmap bmp = drawActivity(a);
+        assertTrue(countColor(bmp, Ui.TEXT) > 100);
+        save(bmp, "settings-motion.png");
+        Prefs.sp(app).edit().clear().commit();
+    }
+
+    @Test public void settingsEffectsTab() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
         Prefs.setAntiAlias(app, true);
         Prefs.setEdgeBlur(app, true);
         Prefs.setEdgeBlurWidth(app, 64);
-        Prefs.setEdgeCornerScale(app, 1.2f);
-        Prefs.setEdgeForceCorner(app, true);
-        Prefs.setEdgeForceRadiusDp(app, 32);
+        Prefs.setEdgeForceCorner(app, false);
         Prefs.setEdgeCutout(app, true);
-        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        Prefs.setEdgeCutoutWidth(app, 40);
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        a.showTab(Prefs.TAB_EFFECTS);
         Bitmap bmp = drawActivity(a);
         assertTrue(countColor(bmp, Ui.TEXT) > 100);
-        save(bmp, "settings-aa-blur.png");
+        save(bmp, "settings-effects.png");
+        Prefs.sp(app).edit().clear().commit();
+    }
+
+    @Test public void settingsSolidTab() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setSolidColor(app, true);
+        Prefs.setBlackoutH(app, 210f);
+        Prefs.setBlackoutS(app, 1f);
+        Prefs.setBlackoutV(app, 1f);
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        a.showTab(Prefs.TAB_SOLID);
+        Bitmap bmp = drawActivity(a);
+        assertTrue(countColor(bmp, Ui.TEXT) > 100);
+        save(bmp, "settings-solid.png");
         Prefs.sp(app).edit().clear().commit();
     }
 
@@ -233,7 +214,7 @@ public class ScreenshotsTest {
         int s = 320;
         long seed = 7L;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, true, 0f, Prefs.ROT_CW, true, seed, true, StripePattern.SCHEME_BW);
+        v.configure(8, 8, SmoothDrift.FLOW_MAX, Prefs.DIR_DOWN_RIGHT, true, SmoothDrift.ROT_MAX, Prefs.ROT_CW, true, seed, true, StripePattern.SCHEME_BW);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, s, s);

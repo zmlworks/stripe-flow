@@ -17,7 +17,7 @@ final class EdgeFade {
     /** Superellipse power. 2 is a circle; 4 is a squircle that stays closer to the box corner. */
     static final float CORNER_POWER = 4f;
 
-    private int width, height, blur, rtl, rtr, rbr, rbl;
+    private int width, height, blur, cutoutBlur, rtl, rtr, rbr, rbl;
     private int color = 0;
     private final Paint paint = new Paint(0);
     private final Rect srcV = new Rect();
@@ -107,8 +107,16 @@ final class EdgeFade {
     static float unionAlpha(float x, float y, int width, int height, float blur,
                             int rtl, int rtr, int rbr, int rbl,
                             float left, float top, float right, float bottom) {
-        float edge = alpha(x, y, width, height, blur, rtl, rtr, rbr, rbl);
-        float cut = cutoutAlpha(x, y, left, top, right, bottom, blur);
+        return unionAlpha(x, y, width, height, blur, blur, rtl, rtr, rbr, rbl,
+                left, top, right, bottom);
+    }
+
+    static float unionAlpha(float x, float y, int width, int height,
+                            float edgeBlur, float cutoutBlur,
+                            int rtl, int rtr, int rbr, int rbl,
+                            float left, float top, float right, float bottom) {
+        float edge = alpha(x, y, width, height, edgeBlur, rtl, rtr, rbr, rbl);
+        float cut = cutoutAlpha(x, y, left, top, right, bottom, cutoutBlur);
         return Math.max(edge, cut);
     }
 
@@ -153,40 +161,52 @@ final class EdgeFade {
     }
 
     void ensure(int width, int height, int blur, int rtl, int rtr, int rbr, int rbl) {
-        ensure(width, height, blur, rtl, rtr, rbr, rbl, null);
+        ensure(width, height, blur, rtl, rtr, rbr, rbl, null, 0);
     }
 
     void ensure(int width, int height, int blur, int rtl, int rtr, int rbr, int rbl,
                 Rect[] cutoutRects) {
+        ensure(width, height, blur, rtl, rtr, rbr, rbl, cutoutRects, blur);
+    }
+
+    void ensure(int width, int height, int blur, int rtl, int rtr, int rbr, int rbl,
+                Rect[] cutoutRects, int cutoutBlur) {
         int b = clampBlur(blur, width, height);
+        int cb = clampBlur(cutoutBlur, width, height);
         int ctl = clampCorner(rtl, width, height);
         int ctr = clampCorner(rtr, width, height);
         int cbr = clampCorner(rbr, width, height);
         int cbl = clampCorner(rbl, width, height);
-        Rect[] cuts = copyCutouts(cutoutRects);
+        Rect[] cuts = (cb > 0) ? copyCutouts(cutoutRects) : new Rect[0];
+        boolean haveEdge = b > 0 && vRamp != null;
+        boolean haveCuts = cuts.length == 0 || cutoutTiles.length == cuts.length;
         if (this.width == width && this.height == height && this.blur == b
+                && this.cutoutBlur == cb
                 && this.rtl == ctl && this.rtr == ctr && this.rbr == cbr && this.rbl == cbl
                 && sameCutouts(this.cutouts, cuts)
-                && vRamp != null) {
+                && (b <= 0 || haveEdge) && haveCuts) {
             return;
         }
         this.width = width;
         this.height = height;
         this.blur = b;
+        this.cutoutBlur = cb;
         this.rtl = ctl;
         this.rtr = ctr;
         this.rbr = cbr;
         this.rbl = cbl;
         this.cutouts = cuts;
         recycleTiles();
-        if (b <= 0 || width <= 0 || height <= 0) return;
-        vRamp = makeVRamp(b);
-        hRamp = makeHRamp(b);
-        tl = makeCorner(ctl, b);
-        tr = makeCorner(ctr, b);
-        br = makeCorner(cbr, b);
-        bl = makeCorner(cbl, b);
-        makeCutoutTiles();
+        if (width <= 0 || height <= 0) return;
+        if (b > 0) {
+            vRamp = makeVRamp(b);
+            hRamp = makeHRamp(b);
+            tl = makeCorner(ctl, b);
+            tr = makeCorner(ctr, b);
+            br = makeCorner(cbr, b);
+            bl = makeCorner(cbl, b);
+        }
+        if (cb > 0) makeCutoutTiles();
     }
 
     private static Rect[] copyCutouts(Rect[] src) {
@@ -269,7 +289,8 @@ final class EdgeFade {
         cutoutTiles = new Bitmap[n];
         cutoutOx = new int[n];
         cutoutOy = new int[n];
-        int b = blur;
+        int b = Math.max(blur, cutoutBlur);
+        int cb = cutoutBlur;
         for (int i = 0; i < n; i++) {
             Rect r = cutouts[i];
             int ox = r.left - b;
@@ -283,7 +304,7 @@ final class EdgeFade {
             for (int y = 0; y < th; y++) {
                 float wy = oy + y + 0.5f;
                 for (int x = 0; x < tw; x++) {
-                    float a = unionAlpha(ox + x + 0.5f, wy, width, height, b,
+                    float a = unionAlpha(ox + x + 0.5f, wy, width, height, blur, cb,
                             rtl, rtr, rbr, rbl, r.left, r.top, r.right, r.bottom);
                     px[x] = Math.round(a * 255f) << 24;
                 }
@@ -321,16 +342,21 @@ final class EdgeFade {
     }
 
     void draw(Canvas c) {
-        if (vRamp == null || hRamp == null || blur <= 0) return;
+        if (width <= 0 || height <= 0) return;
+        if ((vRamp == null || blur <= 0) && cutoutTiles.length == 0) return;
         if (paint.getColorFilter() != null || color == 0 || paint.getColor() != color) {
             setColor(color == 0 ? 0xFFBCBCBC : color);
+        }
+        if (vRamp == null || hRamp == null || blur <= 0) {
+            drawCutouts(c);
+            return;
         }
         int b = blur;
         int midX = width / 2;
         int midY = height / 2;
 
         c.save();
-        clipOutCutouts(c, b);
+        clipOutCutouts(c, Math.max(b, cutoutBlur));
         int topL = rtl + b, topR = width - rtr - b;
         if (topR > topL) {
             srcV.set(0, 0, 1, b);

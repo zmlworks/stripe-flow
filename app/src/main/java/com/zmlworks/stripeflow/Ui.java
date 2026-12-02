@@ -11,7 +11,8 @@ final class Ui {
     private Ui() {}
 
     static final int BG = 0xFF1C1D20, TEXT = 0xFFE4E5E7, HI = 0xFF4FB3FF,
-            PANEL = 0xFF2A2C30, GRID = 0xFF383B40, DIM = 0xFF9AA0A6;
+            PANEL = 0xFF2A2C30, GRID = 0xFF383B40, DIM = 0xFF9AA0A6,
+            WARN = 0xFFFFB074;
 
     /** Android 15 forces edge-to-edge; pad the root by the bar/IME insets. */
     @SuppressWarnings("deprecation")

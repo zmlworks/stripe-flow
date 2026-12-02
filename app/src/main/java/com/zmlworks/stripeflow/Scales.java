@@ -3,8 +3,8 @@ package com.zmlworks.stripeflow;
 /**
  * Non-linear slider maps so the low end of wide ranges stays usable.
  * Flow speed uses a square curve (0..300 px/s). Rotation speed uses a cube
- * (0..90 °/s). Period scale is logarithmic. Hue rate uses a cube (0..36 °/s)
- * so the slow end stays usable and 0 is included.
+ * (0..90 °/s). Hue rate uses a cube (0..36 °/s) so the slow end stays usable
+ * and 0 is included.
  */
 final class Scales {
     private Scales() {}
@@ -42,44 +42,13 @@ final class Scales {
         return t;
     }
 
-    static float autoFlowFromProgress(int progress) {
-        float t = unit(progress);
-        return Prefs.AUTO_FLOW_MAX * t * t;
-    }
-
-    static int progressFromAutoFlow(float v) {
-        v = Prefs.clampF(v, Prefs.AUTO_FLOW_MIN, Prefs.AUTO_FLOW_MAX);
-        return Math.round(STEPS * (float) Math.sqrt(v / Prefs.AUTO_FLOW_MAX));
-    }
-
-    static float autoRotFromProgress(int progress) {
-        float t = unit(progress);
-        return Prefs.AUTO_ROT_MAX * t * t * t;
-    }
-
-    static int progressFromAutoRot(float v) {
-        v = Prefs.clampF(v, Prefs.AUTO_ROT_MIN, Prefs.AUTO_ROT_MAX);
-        return Math.round(STEPS * (float) Math.cbrt(v / Prefs.AUTO_ROT_MAX));
-    }
-
-    static float periodFromProgress(int progress) {
-        float t = unit(progress);
-        return Prefs.AUTO_PERIOD_MIN * (float) Math.pow(Prefs.AUTO_PERIOD_MAX / Prefs.AUTO_PERIOD_MIN, t);
-    }
-
-    static int progressFromPeriod(float scale) {
-        scale = Prefs.clampF(scale, Prefs.AUTO_PERIOD_MIN, Prefs.AUTO_PERIOD_MAX);
-        double u = Math.log(scale / Prefs.AUTO_PERIOD_MIN) / Math.log(Prefs.AUTO_PERIOD_MAX / Prefs.AUTO_PERIOD_MIN);
-        return Math.round(STEPS * (float) u);
-    }
-
     static float shapeFromProgress(int progress) {
-        return Prefs.AUTO_SHAPE_MIN + unit(progress) * (Prefs.AUTO_SHAPE_MAX - Prefs.AUTO_SHAPE_MIN);
+        return Prefs.SHAPE_MIN + unit(progress) * (Prefs.SHAPE_MAX - Prefs.SHAPE_MIN);
     }
 
     static int progressFromShape(float k) {
-        k = Prefs.clampF(k, Prefs.AUTO_SHAPE_MIN, Prefs.AUTO_SHAPE_MAX);
-        float t = (k - Prefs.AUTO_SHAPE_MIN) / (Prefs.AUTO_SHAPE_MAX - Prefs.AUTO_SHAPE_MIN);
+        k = Prefs.clampF(k, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
+        float t = (k - Prefs.SHAPE_MIN) / (Prefs.SHAPE_MAX - Prefs.SHAPE_MIN);
         return Math.round(STEPS * t);
     }
 
