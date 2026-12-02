@@ -100,6 +100,18 @@ final class EdgeFade {
         return alphaAtDist(d, blur);
     }
 
+    /**
+     * Union of the screen-edge fade and the cutout fade: the stronger of the
+     * two alphas. Used so a cutout on an edge does not erase that edge band.
+     */
+    static float unionAlpha(float x, float y, int width, int height, float blur,
+                            int rtl, int rtr, int rbr, int rbl,
+                            float left, float top, float right, float bottom) {
+        float edge = alpha(x, y, width, height, blur, rtl, rtr, rbr, rbl);
+        float cut = cutoutAlpha(x, y, left, top, right, bottom, blur);
+        return Math.max(edge, cut);
+    }
+
     /** Opacity of the overlay: 1 on or outside the physical edge, 0 past {@code blur}. */
     static float alpha(float x, float y, int width, int height, float blur,
                        int rtl, int rtr, int rbr, int rbl) {
@@ -271,7 +283,8 @@ final class EdgeFade {
             for (int y = 0; y < th; y++) {
                 float wy = oy + y + 0.5f;
                 for (int x = 0; x < tw; x++) {
-                    float a = cutoutAlpha(ox + x + 0.5f, wy, r.left, r.top, r.right, r.bottom, b);
+                    float a = unionAlpha(ox + x + 0.5f, wy, width, height, b,
+                            rtl, rtr, rbr, rbl, r.left, r.top, r.right, r.bottom);
                     px[x] = Math.round(a * 255f) << 24;
                 }
                 bmp.setPixels(px, 0, tw, 0, y, tw, 1);

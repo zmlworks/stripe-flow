@@ -142,6 +142,8 @@ public class ScreenshotsTest {
         Prefs.setEdgeBlur(app, true);
         Prefs.setEdgeBlurWidth(app, 64);
         Prefs.setEdgeCornerScale(app, 1.2f);
+        Prefs.setEdgeForceCorner(app, true);
+        Prefs.setEdgeForceRadiusDp(app, 32);
         Prefs.setEdgeCutout(app, true);
         Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         Bitmap bmp = drawActivity(a);

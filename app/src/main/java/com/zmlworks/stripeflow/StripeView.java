@@ -12,7 +12,6 @@ import android.graphics.Shader;
 import android.view.Choreographer;
 import android.view.DisplayCutout;
 import android.view.View;
-import android.view.RoundedCorner;
 import android.view.WindowInsets;
 
 /**
@@ -56,6 +55,9 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private boolean aaWhitePriority;
     private int edgeBlurPx;
     private float cornerScale = Prefs.EDGE_CORNER_DEFAULT;
+    private boolean forceCorner;
+    private int forceRadiusPx;
+    private int osTl, osTr, osBr, osBl;
     private boolean blurCutout;
     private Rect[] cutouts = new Rect[0];
     private final EdgeFade edgeFade = new EdgeFade();
@@ -107,8 +109,11 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
                 Prefs.autoPeriodScale(c));
         this.hueWobble = Prefs.hueWobble(c);
         this.cornerScale = Prefs.edgeCornerScale(c);
+        this.forceCorner = Prefs.edgeForceCorner(c);
+        this.forceRadiusPx = Prefs.edgeForceRadiusPx(c);
         this.blurCutout = Prefs.edgeCutout(c);
         this.blackoutColor = Prefs.blackoutColor(c);
+        applyEffectiveCorners();
         applyColorStyle(Prefs.colorSpecified(c), Prefs.startHueSet(c), Prefs.startHue(c),
                 Prefs.colorAH(c), Prefs.colorAS(c), Prefs.colorAV(c),
                 Prefs.colorBH(c), Prefs.colorBS(c), Prefs.colorBV(c));
@@ -285,6 +290,9 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     boolean running() { return running; }
     int fadeColor() { return edgeFade.color(); }
     int cornerTl() { return cornerTl; }
+    int cornerTr() { return cornerTr; }
+    int cornerBr() { return cornerBr; }
+    int cornerBl() { return cornerBl; }
 
     /**
      * Colour-mode style: specified A/B (no drift), or auto complementary
@@ -421,26 +429,42 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     }
 
     void applyRoundedCorners(WindowInsets insets) {
-        if (insets == null || Build.VERSION.SDK_INT < 31) return;
-        setCornerRadii(
-                scaledRadius(insets, RoundedCorner.POSITION_TOP_LEFT),
-                scaledRadius(insets, RoundedCorner.POSITION_TOP_RIGHT),
-                scaledRadius(insets, RoundedCorner.POSITION_BOTTOM_RIGHT),
-                scaledRadius(insets, RoundedCorner.POSITION_BOTTOM_LEFT));
+        if (insets != null) {
+            int[] r = DisplayCorners.radii(insets);
+            osTl = r[0];
+            osTr = r[1];
+            osBr = r[2];
+            osBl = r[3];
+        }
+        applyEffectiveCorners();
     }
 
-    private int scaledRadius(WindowInsets insets, int position) {
-        if (Build.VERSION.SDK_INT < 31) return 0;
-        RoundedCorner c = insets.getRoundedCorner(position);
-        int r = c == null ? 0 : Math.max(0, c.getRadius());
-        return Math.max(0, Math.round(r * cornerScale));
+    void applyEffectiveCorners() {
+        if (forceCorner) {
+            int r = Math.max(0, forceRadiusPx);
+            setCornerRadii(r, r, r, r);
+        } else {
+            setCornerRadii(scaled(osTl), scaled(osTr), scaled(osBr), scaled(osBl));
+        }
+    }
+
+    private int scaled(int osPx) {
+        return Math.max(0, Math.round(osPx * cornerScale));
     }
 
     void setCornerScale(float scale) {
         float s = Prefs.clampF(scale, Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX);
         if (s == cornerScale) return;
         cornerScale = s;
-        invalidate();
+        applyEffectiveCorners();
+    }
+
+    void setForceCorner(boolean on, int radiusPx) {
+        int r = Math.max(0, radiusPx);
+        if (on == forceCorner && r == forceRadiusPx) return;
+        forceCorner = on;
+        forceRadiusPx = r;
+        applyEffectiveCorners();
     }
 
     void setBlurCutout(boolean on) {

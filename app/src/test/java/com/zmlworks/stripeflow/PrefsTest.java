@@ -48,6 +48,8 @@ public class PrefsTest {
         assertFalse(Prefs.ambientBrightness(c));
         assertEquals(1f, Prefs.ambientMult(c), 0f);
         assertEquals(1f, Prefs.edgeCornerScale(c), 0f);
+        assertFalse(Prefs.edgeForceCorner(c));
+        assertEquals(32, Prefs.edgeForceRadiusDp(c));
         assertFalse(Prefs.edgeCutout(c));
         assertEquals(0f, Prefs.blackoutH(c), 0f);
         assertEquals(0f, Prefs.blackoutS(c), 0f);
@@ -94,6 +96,8 @@ public class PrefsTest {
         Prefs.setAmbientBrightness(c, true);
         Prefs.setAmbientMult(c, 1.5f);
         Prefs.setEdgeCornerScale(c, 1.4f);
+        Prefs.setEdgeForceCorner(c, true);
+        Prefs.setEdgeForceRadiusDp(c, 48);
         Prefs.setEdgeCutout(c, true);
         Prefs.setBlackoutH(c, 210f);
         Prefs.setBlackoutS(c, 0.4f);
@@ -136,6 +140,8 @@ public class PrefsTest {
         assertTrue(Prefs.ambientBrightness(c));
         assertEquals(1.5f, Prefs.ambientMult(c), 0.0001f);
         assertEquals(1.4f, Prefs.edgeCornerScale(c), 0.0001f);
+        assertTrue(Prefs.edgeForceCorner(c));
+        assertEquals(48, Prefs.edgeForceRadiusDp(c));
         assertTrue(Prefs.edgeCutout(c));
         assertEquals(210f, Prefs.blackoutH(c), 0f);
         assertEquals(0.4f, Prefs.blackoutS(c), 0.0001f);
@@ -215,6 +221,10 @@ public class PrefsTest {
         assertEquals(Prefs.EDGE_CORNER_MIN, Prefs.edgeCornerScale(c), 0f);
         Prefs.setEdgeCornerScale(c, 5f);
         assertEquals(Prefs.EDGE_CORNER_MAX, Prefs.edgeCornerScale(c), 0f);
+        Prefs.setEdgeForceRadiusDp(c, -4);
+        assertEquals(Prefs.EDGE_FORCE_DP_MIN, Prefs.edgeForceRadiusDp(c));
+        Prefs.setEdgeForceRadiusDp(c, 999);
+        assertEquals(Prefs.EDGE_FORCE_DP_MAX, Prefs.edgeForceRadiusDp(c));
         Prefs.setBlackoutS(c, -0.2f);
         assertEquals(0f, Prefs.blackoutS(c), 0f);
         Prefs.setBlackoutV(c, 2f);
@@ -281,6 +291,8 @@ public class PrefsTest {
         assertFalse(Prefs.ambientBrightness(c));
         assertEquals(1f, Prefs.ambientMult(c), 0f);
         assertEquals(1f, Prefs.edgeCornerScale(c), 0f);
+        assertFalse(Prefs.edgeForceCorner(c));
+        assertEquals(32, Prefs.edgeForceRadiusDp(c));
         assertFalse(Prefs.edgeCutout(c));
         assertEquals(0f, Prefs.blackoutH(c), 0f);
         assertEquals(0f, Prefs.blackoutS(c), 0f);

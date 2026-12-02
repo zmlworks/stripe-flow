@@ -21,12 +21,12 @@ import java.util.Locale;
 public final class SettingsActivity extends Activity {
     private TextView speedValue, widthAValue, widthBValue, brightValue, rotSpeedValue, autoHint, hueRateValue, edgeBlurValue, startHueValue, aaEdgeValue, touchHint;
     private TextView autoFlowValue, autoRotValue, autoPeriodValue, autoShapeValue, hueWobbleValue;
-    private TextView ambientMultValue, edgeCornerValue;
+    private TextView ambientMultValue, edgeCornerValue, edgeForceValue, osCornerHint;
     private SeekBar speedBar, widthABar, widthBBar, brightBar, rotSpeedBar, hueRateBar, edgeBlurBar, startHueBar, aaEdgeBar;
     private SeekBar autoFlowBar, autoRotBar, autoPeriodBar, autoShapeBar, hueWobbleBar;
-    private SeekBar ambientMultBar, edgeCornerBar;
-    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout, ambientBright, edgeCutout;
-    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel, ambientPanel, blackoutPanel;
+    private SeekBar ambientMultBar, edgeCornerBar, edgeForceBar;
+    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout, ambientBright, edgeCutout, edgeForce;
+    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel, ambientPanel, blackoutPanel, cornerScalePanel, cornerForcePanel;
     private View colorASwatch, colorBSwatch, blackoutSwatch;
 
     @Override protected void onCreate(Bundle b) {
@@ -273,11 +273,18 @@ public final class SettingsActivity extends Activity {
         int ebw = Prefs.edgeBlurWidth(this);
         edgeBlurBar.setProgress(ebw - Prefs.EDGE_BLUR_MIN);
         edgeBlurValue.setText(getString(R.string.edge_blur_value, ebw));
-        heading(edgeBlurPanel, R.string.edge_corner_scale);
+        osCornerHint = text("", 13, Ui.DIM);
+        osCornerHint.setPadding(0, Ui.dp(this, 8), 0, 0);
+        edgeBlurPanel.addView(osCornerHint);
+        setOsCornerHint(new int[4]);
+
+        cornerScalePanel = new LinearLayout(this);
+        cornerScalePanel.setOrientation(LinearLayout.VERTICAL);
+        heading(cornerScalePanel, R.string.edge_corner_scale);
         edgeCornerValue = text("", 14, Ui.DIM);
-        edgeBlurPanel.addView(edgeCornerValue);
+        cornerScalePanel.addView(edgeCornerValue);
         edgeCornerBar = seek(Scales.STEPS, Scales.progressFromCornerScale(Prefs.edgeCornerScale(this)));
-        edgeBlurPanel.addView(edgeCornerBar, lp());
+        cornerScalePanel.addView(edgeCornerBar, lp());
         edgeCornerBar.setOnSeekBarChangeListener(new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 float v = Scales.cornerScaleFromProgress(p);
@@ -288,7 +295,41 @@ public final class SettingsActivity extends Activity {
         edgeCornerValue.setText(getString(R.string.edge_corner_scale_value, formatNum(Prefs.edgeCornerScale(this))));
         TextView cornerHint = text(getString(R.string.edge_corner_hint), 13, Ui.DIM);
         cornerHint.setPadding(0, Ui.dp(this, 4), 0, 0);
-        edgeBlurPanel.addView(cornerHint);
+        cornerScalePanel.addView(cornerHint);
+        edgeBlurPanel.addView(cornerScalePanel, lp());
+
+        edgeForce = new CheckBox(this);
+        edgeForce.setText(R.string.edge_force_corner);
+        edgeForce.setTextColor(Ui.TEXT);
+        edgeForce.setChecked(Prefs.edgeForceCorner(this));
+        LinearLayout.LayoutParams frLp = lp();
+        frLp.topMargin = Ui.dp(this, 12);
+        edgeBlurPanel.addView(edgeForce, frLp);
+        cornerForcePanel = new LinearLayout(this);
+        cornerForcePanel.setOrientation(LinearLayout.VERTICAL);
+        heading(cornerForcePanel, R.string.edge_force_radius);
+        edgeForceValue = text("", 14, Ui.DIM);
+        cornerForcePanel.addView(edgeForceValue);
+        edgeForceBar = seek(Prefs.EDGE_FORCE_DP_MAX - Prefs.EDGE_FORCE_DP_MIN,
+                Prefs.edgeForceRadiusDp(this) - Prefs.EDGE_FORCE_DP_MIN);
+        cornerForcePanel.addView(edgeForceBar, lp());
+        edgeForceBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int dp = p + Prefs.EDGE_FORCE_DP_MIN;
+                if (fromUser) Prefs.setEdgeForceRadiusDp(SettingsActivity.this, dp);
+                edgeForceValue.setText(forceRadiusLabel(dp));
+            }
+        });
+        edgeForceValue.setText(forceRadiusLabel(Prefs.edgeForceRadiusDp(this)));
+        TextView forceHint = text(getString(R.string.edge_force_hint), 13, Ui.DIM);
+        forceHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        cornerForcePanel.addView(forceHint);
+        edgeBlurPanel.addView(cornerForcePanel, lp());
+        edgeForce.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setEdgeForceCorner(this, on);
+            refreshEdgeBlur();
+        });
+
         edgeCutout = new CheckBox(this);
         edgeCutout.setText(R.string.edge_cutout);
         edgeCutout.setTextColor(Ui.TEXT);
@@ -511,7 +552,7 @@ public final class SettingsActivity extends Activity {
         sv.setBackgroundColor(Ui.BG);
         sv.addView(col);
         setContentView(sv);
-        Ui.edgeToEdge(this, sv);
+        Ui.edgeToEdge(this, sv, in -> setOsCornerHint(DisplayCorners.radii(in)));
         refreshBrightness();
         refreshRotate();
         refreshAuto();
@@ -566,7 +607,31 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refreshEdgeBlur() {
-        edgeBlurPanel.setVisibility(edgeBlur.isChecked() ? View.VISIBLE : View.GONE);
+        boolean on = edgeBlur.isChecked();
+        edgeBlurPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (!on) return;
+        boolean force = edgeForce.isChecked();
+        cornerScalePanel.setVisibility(force ? View.GONE : View.VISIBLE);
+        cornerForcePanel.setVisibility(force ? View.VISIBLE : View.GONE);
+    }
+
+    private String forceRadiusLabel(int dp) {
+        int px = Math.max(0, Math.round(dp * getResources().getDisplayMetrics().density));
+        return getString(R.string.edge_force_radius_value, dp, px);
+    }
+
+    private void setOsCornerHint(int[] r) {
+        if (osCornerHint == null) return;
+        if (r == null) r = new int[4];
+        String val;
+        if (!DisplayCorners.any(r)) {
+            val = getString(R.string.edge_os_radius_none);
+        } else if (r[0] == r[1] && r[1] == r[2] && r[2] == r[3]) {
+            val = getString(R.string.edge_os_radius_one, r[0]);
+        } else {
+            val = getString(R.string.edge_os_radius_four, r[0], r[1], r[2], r[3]);
+        }
+        osCornerHint.setText(getString(R.string.edge_os_radius, val));
     }
 
     private void refreshAa() {

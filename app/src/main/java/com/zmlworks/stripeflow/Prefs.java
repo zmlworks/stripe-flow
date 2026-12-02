@@ -45,6 +45,8 @@ final class Prefs {
     static final String EDGE_BLUR = "edge_blur";
     static final String EDGE_BLUR_WIDTH = "edge_blur_width_px";
     static final String EDGE_CORNER_SCALE = "edge_corner_scale";
+    static final String EDGE_FORCE = "edge_force_corner";
+    static final String EDGE_FORCE_DP = "edge_force_radius_dp";
     static final String EDGE_CUTOUT = "edge_blur_cutout";
     static final String TAP_BLACKOUT = "tap_blackout";
     static final String BLACKOUT_H = "blackout_h";
@@ -71,6 +73,7 @@ final class Prefs {
     static final int ROT_CW = 1, ROT_CCW = -1, ROT_DIR_DEFAULT = ROT_CW;
     static final int EDGE_BLUR_MIN = 0, EDGE_BLUR_MAX = 256, EDGE_BLUR_DEFAULT = 64;
     static final float EDGE_CORNER_MIN = 0.8f, EDGE_CORNER_MAX = 2.0f, EDGE_CORNER_DEFAULT = 1.0f;
+    static final int EDGE_FORCE_DP_MIN = 0, EDGE_FORCE_DP_MAX = 200, EDGE_FORCE_DP_DEFAULT = 32;
     static final float BLACKOUT_H_DEFAULT = 0f, BLACKOUT_S_DEFAULT = 0f, BLACKOUT_V_DEFAULT = 0f;
     /** Full width of the AA boundary ramp, in device pixels. Default 1 is the original soft edge. */
     static final float AA_EDGE_MIN = 0.1f, AA_EDGE_MAX = 1.0f, AA_EDGE_DEFAULT = 1.0f;
@@ -390,6 +393,28 @@ final class Prefs {
     static void setEdgeCornerScale(Context c, float v) {
         sp(c).edit().putFloat(EDGE_CORNER_SCALE,
                 clampF(v, EDGE_CORNER_MIN, EDGE_CORNER_MAX)).apply();
+    }
+
+    static boolean edgeForceCorner(Context c) {
+        return sp(c).getBoolean(EDGE_FORCE, false);
+    }
+
+    static void setEdgeForceCorner(Context c, boolean v) {
+        sp(c).edit().putBoolean(EDGE_FORCE, v).apply();
+    }
+
+    static int edgeForceRadiusDp(Context c) {
+        return clamp(sp(c).getInt(EDGE_FORCE_DP, EDGE_FORCE_DP_DEFAULT),
+                EDGE_FORCE_DP_MIN, EDGE_FORCE_DP_MAX);
+    }
+
+    static void setEdgeForceRadiusDp(Context c, int v) {
+        sp(c).edit().putInt(EDGE_FORCE_DP, clamp(v, EDGE_FORCE_DP_MIN, EDGE_FORCE_DP_MAX)).apply();
+    }
+
+    /** Forced corner radius in device pixels, from the stored dp value. */
+    static int edgeForceRadiusPx(Context c) {
+        return Math.max(0, Math.round(edgeForceRadiusDp(c) * c.getResources().getDisplayMetrics().density));
     }
 
     static boolean edgeCutout(Context c) {

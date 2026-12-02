@@ -15,7 +15,13 @@ final class Ui {
 
     /** Android 15 forces edge-to-edge; pad the root by the bar/IME insets. */
     @SuppressWarnings("deprecation")
+    interface InsetsHook { void onInsets(WindowInsets in); }
+
     static void edgeToEdge(Activity a, View root) {
+        edgeToEdge(a, root, null);
+    }
+
+    static void edgeToEdge(Activity a, View root, InsetsHook hook) {
         Window w = a.getWindow();
         if (Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false);
@@ -35,6 +41,7 @@ final class Ui {
                 ir = in.getSystemWindowInsetRight(); ib = in.getSystemWindowInsetBottom();
             }
             v.setPadding(l + il, t + it, r + ir, b + ib);
+            if (hook != null) hook.onInsets(in);
             return in;
         });
         root.requestApplyInsets();

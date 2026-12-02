@@ -144,4 +144,54 @@ public class EdgeFadeTest {
         assertEquals(Color.BLACK, bmp.getPixel(s / 2, s / 2));
         assertEquals(Color.BLACK, bmp.getPixel(s / 2, blur + 2));
     }
+
+    @Test public void unionKeepsTheEdgeBandBesideATopCutout() {
+        int w = 200, h = 200, blur = 16;
+        float l = 80f, top = 0f, r = 120f, b = 40f;
+        float far = EdgeFade.unionAlpha(10f, 4f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        assertEquals(EdgeFade.alpha(10f, 4f, w, h, blur, 0, 0, 0, 0), far, 1e-5f);
+        assertTrue("far top edge should be strong, " + far, far > 0.7f);
+        float beside = EdgeFade.unionAlpha(70f, 4f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        float edge = EdgeFade.alpha(70f, 4f, w, h, blur, 0, 0, 0, 0);
+        float cut = EdgeFade.cutoutAlpha(70f, 4f, l, top, r, b, blur);
+        assertEquals(Math.max(edge, cut), beside, 1e-5f);
+        assertTrue("top band beside the hole must stay, union=" + beside
+                + " edge=" + edge + " cut=" + cut, beside >= edge - 1e-6f && beside > 0.7f);
+        assertEquals(1f, EdgeFade.unionAlpha(100f, 10f, w, h, blur, 0, 0, 0, 0, l, top, r, b), 0f);
+    }
+
+    @Test public void unionAlsoKeepsASideEdgeBesideALeftCutout() {
+        int w = 200, h = 200, blur = 16;
+        float l = 0f, top = 80f, r = 40f, b = 120f;
+        float beside = EdgeFade.unionAlpha(4f, 70f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        float edge = EdgeFade.alpha(4f, 70f, w, h, blur, 0, 0, 0, 0);
+        assertEquals(Math.max(edge, EdgeFade.cutoutAlpha(4f, 70f, l, top, r, b, blur)), beside, 1e-5f);
+        assertTrue("left band beside the hole must stay, " + beside, beside >= edge - 1e-6f && beside > 0.7f);
+    }
+
+    @Test public void drawnTopEdgeStaysContinuousBesideATouchingCutout() {
+        int s = 200, blur = 16;
+        int mix = 0xFF336699;
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        bmp.eraseColor(Color.WHITE);
+        EdgeFade fade = new EdgeFade();
+        fade.ensure(s, s, blur, 0, 0, 0, 0, new Rect[]{ new Rect(80, 0, 120, 40) });
+        fade.setColor(mix);
+        fade.draw(new Canvas(bmp));
+        assertEquals(Color.WHITE, bmp.getPixel(s / 2, s / 2) | 0);
+        int hole = bmp.getPixel(100, 10);
+        assertTrue("hole should be the mix, " + Integer.toHexString(hole),
+                Math.abs(((mix >> 16) & 0xff) - ((hole >> 16) & 0xff)) <= 2);
+        assertNearMix(mix, bmp.getPixel(20, 3), 30);
+        assertNearMix(mix, bmp.getPixel(70, 3), 30);
+        assertNearMix(mix, bmp.getPixel(130, 3), 30);
+    }
+
+    private static void assertNearMix(int mix, int px, int tol) {
+        int dr = Math.abs(((mix >> 16) & 0xff) - ((px >> 16) & 0xff));
+        int dg = Math.abs(((mix >> 8) & 0xff) - ((px >> 8) & 0xff));
+        int db = Math.abs((mix & 0xff) - (px & 0xff));
+        assertTrue("pixel " + Integer.toHexString(px) + " far from mix " + Integer.toHexString(mix),
+                dr <= tol && dg <= tol && db <= tol);
+    }
 }
