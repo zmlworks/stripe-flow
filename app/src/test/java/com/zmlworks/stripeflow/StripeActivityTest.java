@@ -5,8 +5,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 
 import org.junit.Test;
@@ -125,6 +129,49 @@ public class StripeActivityTest {
         ActivityController<StripeActivity> c2 = Robolectric.buildActivity(StripeActivity.class).setup();
         assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
                 c2.get().getWindow().getAttributes().screenBrightness, 0.0001f);
+    }
+
+    @Test public void blackoutFillsTheChosenColour() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setTapBlackout(app, true);
+        Prefs.setBlackoutH(app, 210f);
+        Prefs.setBlackoutS(app, 1f);
+        Prefs.setBlackoutV(app, 1f);
+        int want = Prefs.blackoutColor(app);
+        ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
+        StripeActivity a = c.get();
+        StripeView sv = contentView(a);
+        assertEquals(want, sv.blackoutColor());
+        a.dispatchTouchEvent(down(8f, 8f));
+        assertTrue(sv.blackout());
+        int s = 48;
+        sv.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
+        sv.layout(0, 0, s, s);
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        sv.draw(new Canvas(bmp));
+        assertEquals(want | 0xFF000000, bmp.getPixel(s / 2, s / 2) | 0);
+        assertEquals(want | 0xFF000000, bmp.getPixel(2, 2) | 0);
+        // Default remains black when HSV is left at 0.
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setTapBlackout(app, true);
+        assertEquals(Color.BLACK, Prefs.blackoutColor(app) | 0);
+    }
+
+    @Test public void pauseRestoresSystemBrightness() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setUseSystemBrightness(app, false);
+        Prefs.setBrightness(app, 0.4f);
+        ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
+        StripeActivity a = c.get();
+        assertEquals(0.4f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
+        c.pause();
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
+                a.getWindow().getAttributes().screenBrightness, 0f);
+        c.resume();
+        assertEquals(0.4f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
     }
 
     private static MotionEvent down(float x, float y) {

@@ -27,10 +27,8 @@ final class Prefs {
     static final String AUTO_PERIOD = "auto_period_scale";
     static final String AUTO_SHAPE = "auto_shape_k";
     static final String HUE_WOBBLE = "hue_wobble_deg";
-    static final String AMBIENT = "ambient_gain";
-    static final String AMBIENT_DARK = "ambient_dark_gain";
-    static final String AMBIENT_BRIGHT = "ambient_bright_gain";
-    static final String AMBIENT_LUX = "ambient_pivot_lux";
+    static final String AMBIENT = "ambient_brightness";
+    static final String AMBIENT_MULT = "ambient_brightness_mult";
     static final String HUE_RATE = "hue_rate_deg_s";
     static final String COLOR_SPECIFIED = "color_specified";
     static final String HUE_START_SET = "hue_start_set";
@@ -46,7 +44,12 @@ final class Prefs {
     static final String AA_WHITE_PRIOR = "aa_white_priority";
     static final String EDGE_BLUR = "edge_blur";
     static final String EDGE_BLUR_WIDTH = "edge_blur_width_px";
+    static final String EDGE_CORNER_SCALE = "edge_corner_scale";
+    static final String EDGE_CUTOUT = "edge_blur_cutout";
     static final String TAP_BLACKOUT = "tap_blackout";
+    static final String BLACKOUT_H = "blackout_h";
+    static final String BLACKOUT_S = "blackout_s";
+    static final String BLACKOUT_V = "blackout_v";
 
     static final int SPEED_MIN = 0, SPEED_MAX = 300, SPEED_DEFAULT = 3;
     static final int WIDTH_MIN = 1, WIDTH_MAX = 64, WIDTH_DEFAULT = 1, AUTO_WIDTH_DEFAULT = 8;
@@ -67,6 +70,8 @@ final class Prefs {
     /** +1 = clockwise on screen (y down), -1 = counterclockwise. */
     static final int ROT_CW = 1, ROT_CCW = -1, ROT_DIR_DEFAULT = ROT_CW;
     static final int EDGE_BLUR_MIN = 0, EDGE_BLUR_MAX = 256, EDGE_BLUR_DEFAULT = 64;
+    static final float EDGE_CORNER_MIN = 0.8f, EDGE_CORNER_MAX = 2.0f, EDGE_CORNER_DEFAULT = 1.0f;
+    static final float BLACKOUT_H_DEFAULT = 0f, BLACKOUT_S_DEFAULT = 0f, BLACKOUT_V_DEFAULT = 0f;
     /** Full width of the AA boundary ramp, in device pixels. Default 1 is the original soft edge. */
     static final float AA_EDGE_MIN = 0.1f, AA_EDGE_MAX = 1.0f, AA_EDGE_DEFAULT = 1.0f;
 
@@ -240,36 +245,22 @@ final class Prefs {
         sp(c).edit().putFloat(HUE_WOBBLE, clampF(v, HUE_WOBBLE_MIN, HUE_WOBBLE_MAX)).apply();
     }
 
-    static boolean ambientGain(Context c) {
+    static boolean ambientBrightness(Context c) {
         return sp(c).getBoolean(AMBIENT, false);
     }
 
-    static void setAmbientGain(Context c, boolean v) {
+    static void setAmbientBrightness(Context c, boolean v) {
         sp(c).edit().putBoolean(AMBIENT, v).apply();
     }
 
-    static float ambientDark(Context c) {
-        return clampF(sp(c).getFloat(AMBIENT_DARK, AmbientGain.DARK_DEFAULT), AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX);
+    static float ambientMult(Context c) {
+        return clampF(sp(c).getFloat(AMBIENT_MULT, AmbientBrightness.MULT_DEFAULT),
+                AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX);
     }
 
-    static void setAmbientDark(Context c, float v) {
-        sp(c).edit().putFloat(AMBIENT_DARK, clampF(v, AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX)).apply();
-    }
-
-    static float ambientBright(Context c) {
-        return clampF(sp(c).getFloat(AMBIENT_BRIGHT, AmbientGain.BRIGHT_DEFAULT), AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX);
-    }
-
-    static void setAmbientBright(Context c, float v) {
-        sp(c).edit().putFloat(AMBIENT_BRIGHT, clampF(v, AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX)).apply();
-    }
-
-    static float ambientLux(Context c) {
-        return clampF(sp(c).getFloat(AMBIENT_LUX, AmbientGain.LUX_DEFAULT), AmbientGain.LUX_MIN, AmbientGain.LUX_MAX);
-    }
-
-    static void setAmbientLux(Context c, float v) {
-        sp(c).edit().putFloat(AMBIENT_LUX, clampF(v, AmbientGain.LUX_MIN, AmbientGain.LUX_MAX)).apply();
+    static void setAmbientMult(Context c, float v) {
+        sp(c).edit().putFloat(AMBIENT_MULT,
+                clampF(v, AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX)).apply();
     }
 
     static float hueRate(Context c) {
@@ -364,6 +355,16 @@ final class Prefs {
         sp(c).edit().putBoolean(TAP_BLACKOUT, v).apply();
     }
 
+    static float blackoutH(Context c) { return wrapHue(sp(c).getFloat(BLACKOUT_H, BLACKOUT_H_DEFAULT)); }
+    static float blackoutS(Context c) { return clampF(sp(c).getFloat(BLACKOUT_S, BLACKOUT_S_DEFAULT), 0f, 1f); }
+    static float blackoutV(Context c) { return clampF(sp(c).getFloat(BLACKOUT_V, BLACKOUT_V_DEFAULT), 0f, 1f); }
+    static void setBlackoutH(Context c, float v) { sp(c).edit().putFloat(BLACKOUT_H, wrapHue(v)).apply(); }
+    static void setBlackoutS(Context c, float v) { sp(c).edit().putFloat(BLACKOUT_S, clampF(v, 0f, 1f)).apply(); }
+    static void setBlackoutV(Context c, float v) { sp(c).edit().putFloat(BLACKOUT_V, clampF(v, 0f, 1f)).apply(); }
+    static int blackoutColor(Context c) {
+        return StripePattern.colorAtHsv(blackoutH(c), blackoutS(c), blackoutV(c));
+    }
+
     static boolean edgeBlur(Context c) {
         return sp(c).getBoolean(EDGE_BLUR, false);
     }
@@ -379,6 +380,24 @@ final class Prefs {
 
     static void setEdgeBlurWidth(Context c, int v) {
         sp(c).edit().putInt(EDGE_BLUR_WIDTH, clamp(v, EDGE_BLUR_MIN, EDGE_BLUR_MAX)).apply();
+    }
+
+    static float edgeCornerScale(Context c) {
+        return clampF(sp(c).getFloat(EDGE_CORNER_SCALE, EDGE_CORNER_DEFAULT),
+                EDGE_CORNER_MIN, EDGE_CORNER_MAX);
+    }
+
+    static void setEdgeCornerScale(Context c, float v) {
+        sp(c).edit().putFloat(EDGE_CORNER_SCALE,
+                clampF(v, EDGE_CORNER_MIN, EDGE_CORNER_MAX)).apply();
+    }
+
+    static boolean edgeCutout(Context c) {
+        return sp(c).getBoolean(EDGE_CUTOUT, false);
+    }
+
+    static void setEdgeCutout(Context c, boolean v) {
+        sp(c).edit().putBoolean(EDGE_CUTOUT, v).apply();
     }
 
     static int clamp(int v, int lo, int hi) {

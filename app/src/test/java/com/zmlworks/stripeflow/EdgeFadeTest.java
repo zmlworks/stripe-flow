@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -28,24 +29,60 @@ public class EdgeFadeTest {
         assertEquals(EdgeFade.distToRoundedEdge(10f, 50f, w, h, 0, 0, 0, 0), 10f, 1e-5f);
     }
 
-    @Test public void roundedCornerIsOpaqueOutsideTheQuarterCircle() {
+    @Test public void roundedCornerFollowsASquircleNotACircle() {
         int w = 200, h = 200, r = 40, blur = 20;
-        // The far cut-off of the top-left corner is outside the screen.
         float outside = EdgeFade.distToRoundedEdge(0.5f, 0.5f, w, h, r, r, r, r);
         assertTrue("outside should be negative, d=" + outside, outside < 0f);
         assertEquals(1f, EdgeFade.alpha(0.5f, 0.5f, w, h, blur, r, r, r, r), 1e-5f);
-        // Mid-arc of the quarter circle (45°): on the physical edge.
-        float on = r - r / (float) Math.sqrt(2.0);
+        // 45° on a power-4 superellipse: (u^4 + u^4)=1 => u = 2^(-1/4).
+        float on = r * (1f - (float) Math.pow(0.5, 1.0 / EdgeFade.CORNER_POWER));
+        float circleOn = r * (1f - 1f / (float) Math.sqrt(2.0));
+        assertTrue("squircle should meet the diagonal closer to the box corner",
+                on < circleOn - 1f);
         float dEdge = EdgeFade.distToRoundedEdge(on, on, w, h, r, r, r, r);
-        assertEquals(0f, dEdge, 0.02f);
+        assertEquals(0f, dEdge, 0.05f);
         assertEquals(1f, EdgeFade.alpha(on, on, w, h, blur, r, r, r, r), 1e-4f);
-        // Inward along 45° by the blur width: almost clear.
-        float inward = on + blur / (float) Math.sqrt(2.0);
+        // A step inward in the same L4 metric by blur / r should reach alpha 0.
+        float u = (r - on) / r;
+        float uIn = u * (1f - blur / (float) r);
+        float inward = r - uIn * r;
         float dIn = EdgeFade.distToRoundedEdge(inward, inward, w, h, r, r, r, r);
-        assertEquals(blur, dIn, 0.05f);
+        assertEquals(blur, dIn, 0.08f);
         assertEquals(0f, EdgeFade.alpha(inward, inward, w, h, blur, r, r, r, r), 1e-4f);
-        // Along the top straight edge, past the corner radius, still a linear inset.
         assertEquals(8f, EdgeFade.distToRoundedEdge(r + 10f, 8f, w, h, r, r, r, r), 1e-5f);
+        // Where the arc meets the straight top edge, distance is still 0.
+        assertEquals(0f, EdgeFade.distToRoundedEdge(r, 0f, w, h, r, r, r, r), 0.02f);
+    }
+
+    @Test public void cutoutAlphaCoversTheHoleAndFadesOutward() {
+        float l = 40f, t = 40f, r = 80f, b = 80f, blur = 16f;
+        // Centre of a 40×40 box is a circle of radius 20.
+        assertEquals(1f, EdgeFade.cutoutAlpha(60f, 60f, l, t, r, b, blur), 0f);
+        assertEquals(1f, EdgeFade.cutoutAlpha(60f, 40f, l, t, r, b, blur), 1e-5f);
+        assertEquals(0f, EdgeFade.cutoutAlpha(60f, 40f - blur, l, t, r, b, blur), 1e-4f);
+        float mid = EdgeFade.cutoutAlpha(60f, 40f - blur * 0.5f, l, t, r, b, blur);
+        assertTrue("half-blur " + mid, mid > 0.4f && mid < 0.6f);
+        assertEquals(0f, EdgeFade.cutoutAlpha(200f, 200f, l, t, r, b, blur), 0f);
+        assertEquals(0f, EdgeFade.cutoutAlpha(60f, 60f, l, t, r, b, 0f), 0f);
+    }
+
+    @Test public void cutoutTileIsDrawnOnlyAroundTheHole() {
+        int s = 200, blur = 16;
+        int mix = 0xFF336699;
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        bmp.eraseColor(Color.WHITE);
+        EdgeFade fade = new EdgeFade();
+        fade.ensure(s, s, blur, 0, 0, 0, 0, new Rect[]{ new Rect(80, 80, 120, 120) });
+        fade.setColor(mix);
+        fade.draw(new Canvas(bmp));
+        // Away from the 16 px edge bands and the hole at 80..120.
+        assertEquals(Color.WHITE, bmp.getPixel(30, 50) | 0);
+        int hole = bmp.getPixel(100, 100);
+        assertTrue(Math.abs(((mix >> 16) & 0xff) - ((hole >> 16) & 0xff)) <= 2);
+        int tex = fade.overlayTexels();
+        int holeTile = (40 + 2 * blur) * (40 + 2 * blur);
+        assertTrue("cutout tile should be counted, tex=" + tex, tex >= holeTile);
+        assertTrue("still far below the screen, tex=" + tex, tex < s * s / 4);
     }
 
     @Test public void blurAndCornerRadiiAreClamped() {

@@ -57,9 +57,12 @@ public class ScalesTest {
         assertEquals(0f, Scales.autoRotFromProgress(0), 0f);
         assertEquals(Prefs.AUTO_ROT_MAX, Scales.autoRotFromProgress(Scales.STEPS), 0.01f);
         assertEquals(5f, Scales.autoRotFromProgress(Scales.progressFromAutoRot(5f)), 0.08f);
-        assertEquals(AmbientGain.LUX_MIN, Scales.luxFromProgress(0), 1e-4f);
-        assertEquals(AmbientGain.LUX_MAX, Scales.luxFromProgress(Scales.STEPS), 1f);
-        assertEquals(100f, Scales.luxFromProgress(Scales.progressFromLux(100f)), 1f);
+        assertEquals(1f, Scales.ambientMultFromProgress(Scales.progressFromAmbientMult(1f)), 0.02f);
+        assertEquals(AmbientBrightness.MULT_MIN, Scales.ambientMultFromProgress(0), 1e-5f);
+        assertEquals(AmbientBrightness.MULT_MAX, Scales.ambientMultFromProgress(Scales.STEPS), 1e-4f);
+        assertEquals(1f, Scales.cornerScaleFromProgress(Scales.progressFromCornerScale(1f)), 0.02f);
+        assertEquals(Prefs.EDGE_CORNER_MIN, Scales.cornerScaleFromProgress(0), 1e-5f);
+        assertEquals(Prefs.EDGE_CORNER_MAX, Scales.cornerScaleFromProgress(Scales.STEPS), 1e-4f);
         assertEquals(2.5f, Scales.shapeFromProgress(Scales.progressFromShape(2.5f)), 0.02f);
     }
 

@@ -21,13 +21,13 @@ import java.util.Locale;
 public final class SettingsActivity extends Activity {
     private TextView speedValue, widthAValue, widthBValue, brightValue, rotSpeedValue, autoHint, hueRateValue, edgeBlurValue, startHueValue, aaEdgeValue, touchHint;
     private TextView autoFlowValue, autoRotValue, autoPeriodValue, autoShapeValue, hueWobbleValue;
-    private TextView ambientDarkValue, ambientBrightValue, ambientLuxValue;
+    private TextView ambientMultValue, edgeCornerValue;
     private SeekBar speedBar, widthABar, widthBBar, brightBar, rotSpeedBar, hueRateBar, edgeBlurBar, startHueBar, aaEdgeBar;
     private SeekBar autoFlowBar, autoRotBar, autoPeriodBar, autoShapeBar, hueWobbleBar;
-    private SeekBar ambientDarkBar, ambientBrightBar, ambientLuxBar;
-    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout, ambientGain;
-    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel, ambientPanel;
-    private View colorASwatch, colorBSwatch;
+    private SeekBar ambientMultBar, edgeCornerBar;
+    private CheckBox systemBright, rotate, wander, autoDrift, antiAlias, edgeBlur, startHueSet, aaWhitePriority, tapBlackout, ambientBright, edgeCutout;
+    private LinearLayout rotPanel, manualPanel, autoPanel, colorPanel, edgeBlurPanel, autoColorPanel, specColorPanel, startHuePanel, aaEdgePanel, ambientPanel, blackoutPanel;
+    private View colorASwatch, colorBSwatch, blackoutSwatch;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -64,15 +64,15 @@ public final class SettingsActivity extends Activity {
             }
         });
 
-        ambientGain = new CheckBox(this);
-        ambientGain.setText(R.string.ambient_gain);
-        ambientGain.setTextColor(Ui.TEXT);
+        ambientBright = new CheckBox(this);
+        ambientBright.setText(R.string.ambient_brightness);
+        ambientBright.setTextColor(Ui.TEXT);
         boolean hasLight = LightSensors.available(this);
-        ambientGain.setEnabled(hasLight);
-        ambientGain.setChecked(hasLight && Prefs.ambientGain(this));
+        ambientBright.setEnabled(hasLight);
+        ambientBright.setChecked(hasLight && Prefs.ambientBrightness(this));
         LinearLayout.LayoutParams agLp = lp();
         agLp.topMargin = Ui.dp(this, 16);
-        col.addView(ambientGain, agLp);
+        col.addView(ambientBright, agLp);
         if (!hasLight) {
             TextView missing = text(getString(R.string.ambient_unavailable), 13, Ui.DIM);
             missing.setPadding(0, Ui.dp(this, 4), 0, 0);
@@ -83,49 +83,24 @@ public final class SettingsActivity extends Activity {
         TextView ambientHint = text(getString(R.string.ambient_hint), 13, Ui.DIM);
         ambientHint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         ambientPanel.addView(ambientHint);
-        heading(ambientPanel, R.string.ambient_dark);
-        ambientDarkValue = text("", 14, Ui.DIM);
-        ambientPanel.addView(ambientDarkValue);
-        ambientDarkBar = seek(Scales.STEPS, Math.round(Prefs.ambientDark(this) * Scales.STEPS));
-        ambientPanel.addView(ambientDarkBar, lp());
-        ambientDarkBar.setOnSeekBarChangeListener(new SimpleSeek() {
+        heading(ambientPanel, R.string.ambient_mult);
+        ambientMultValue = text("", 14, Ui.DIM);
+        ambientPanel.addView(ambientMultValue);
+        ambientMultBar = seek(Scales.STEPS, Scales.progressFromAmbientMult(Prefs.ambientMult(this)));
+        ambientPanel.addView(ambientMultBar, lp());
+        ambientMultBar.setOnSeekBarChangeListener(new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                float v = p / (float) Scales.STEPS;
-                if (fromUser) Prefs.setAmbientDark(SettingsActivity.this, v);
-                ambientDarkValue.setText(getString(R.string.ambient_gain_value, formatNum(v)));
+                float v = Scales.ambientMultFromProgress(p);
+                if (fromUser) Prefs.setAmbientMult(SettingsActivity.this, v);
+                ambientMultValue.setText(getString(R.string.ambient_mult_value, formatNum(v)));
             }
         });
-        ambientDarkValue.setText(getString(R.string.ambient_gain_value, formatNum(Prefs.ambientDark(this))));
-        heading(ambientPanel, R.string.ambient_bright);
-        ambientBrightValue = text("", 14, Ui.DIM);
-        ambientPanel.addView(ambientBrightValue);
-        ambientBrightBar = seek(Scales.STEPS, Math.round(Prefs.ambientBright(this) * Scales.STEPS));
-        ambientPanel.addView(ambientBrightBar, lp());
-        ambientBrightBar.setOnSeekBarChangeListener(new SimpleSeek() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                float v = p / (float) Scales.STEPS;
-                if (fromUser) Prefs.setAmbientBright(SettingsActivity.this, v);
-                ambientBrightValue.setText(getString(R.string.ambient_gain_value, formatNum(v)));
-            }
-        });
-        ambientBrightValue.setText(getString(R.string.ambient_gain_value, formatNum(Prefs.ambientBright(this))));
-        heading(ambientPanel, R.string.ambient_lux);
-        ambientLuxValue = text("", 14, Ui.DIM);
-        ambientPanel.addView(ambientLuxValue);
-        ambientLuxBar = seek(Scales.STEPS, Scales.progressFromLux(Prefs.ambientLux(this)));
-        ambientPanel.addView(ambientLuxBar, lp());
-        ambientLuxBar.setOnSeekBarChangeListener(new SimpleSeek() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                float v = Scales.luxFromProgress(p);
-                if (fromUser) Prefs.setAmbientLux(SettingsActivity.this, v);
-                ambientLuxValue.setText(getString(R.string.ambient_lux_value, formatNum(v)));
-            }
-        });
-        ambientLuxValue.setText(getString(R.string.ambient_lux_value, formatNum(Prefs.ambientLux(this))));
+        ambientMultValue.setText(getString(R.string.ambient_mult_value, formatNum(Prefs.ambientMult(this))));
         col.addView(ambientPanel, lp());
-        ambientGain.setOnCheckedChangeListener((v, on) -> {
-            Prefs.setAmbientGain(this, on);
+        ambientBright.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setAmbientBrightness(this, on);
             refreshAmbient();
+            refreshBrightness();
         });
 
         autoDrift = new CheckBox(this);
@@ -298,6 +273,33 @@ public final class SettingsActivity extends Activity {
         int ebw = Prefs.edgeBlurWidth(this);
         edgeBlurBar.setProgress(ebw - Prefs.EDGE_BLUR_MIN);
         edgeBlurValue.setText(getString(R.string.edge_blur_value, ebw));
+        heading(edgeBlurPanel, R.string.edge_corner_scale);
+        edgeCornerValue = text("", 14, Ui.DIM);
+        edgeBlurPanel.addView(edgeCornerValue);
+        edgeCornerBar = seek(Scales.STEPS, Scales.progressFromCornerScale(Prefs.edgeCornerScale(this)));
+        edgeBlurPanel.addView(edgeCornerBar, lp());
+        edgeCornerBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float v = Scales.cornerScaleFromProgress(p);
+                if (fromUser) Prefs.setEdgeCornerScale(SettingsActivity.this, v);
+                edgeCornerValue.setText(getString(R.string.edge_corner_scale_value, formatNum(v)));
+            }
+        });
+        edgeCornerValue.setText(getString(R.string.edge_corner_scale_value, formatNum(Prefs.edgeCornerScale(this))));
+        TextView cornerHint = text(getString(R.string.edge_corner_hint), 13, Ui.DIM);
+        cornerHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        edgeBlurPanel.addView(cornerHint);
+        edgeCutout = new CheckBox(this);
+        edgeCutout.setText(R.string.edge_cutout);
+        edgeCutout.setTextColor(Ui.TEXT);
+        edgeCutout.setChecked(Prefs.edgeCutout(this));
+        LinearLayout.LayoutParams cutLp = lp();
+        cutLp.topMargin = Ui.dp(this, 12);
+        edgeBlurPanel.addView(edgeCutout, cutLp);
+        edgeCutout.setOnCheckedChangeListener((v, on) -> Prefs.setEdgeCutout(this, on));
+        TextView cutHint = text(getString(R.string.edge_cutout_hint), 13, Ui.DIM);
+        cutHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        edgeBlurPanel.addView(cutHint);
         col.addView(edgeBlurPanel, lp());
         edgeBlur.setOnCheckedChangeListener((v, on) -> {
             Prefs.setEdgeBlur(this, on);
@@ -384,13 +386,13 @@ public final class SettingsActivity extends Activity {
         specColorPanel = new LinearLayout(this);
         specColorPanel.setOrientation(LinearLayout.VERTICAL);
         colorASwatch = headingWithSwatch(specColorPanel, R.string.color_a, Prefs.colorA(this));
-        addHueBar(specColorPanel, Prefs.colorAH(this), v -> Prefs.setColorAH(this, v));
-        addSatValBar(specColorPanel, R.string.saturation, Prefs.colorAS(this), v -> Prefs.setColorAS(this, v));
-        addSatValBar(specColorPanel, R.string.value_bright, Prefs.colorAV(this), v -> Prefs.setColorAV(this, v));
+        addHueBar(specColorPanel, Prefs.colorAH(this), v -> Prefs.setColorAH(this, v), this::refreshSpecSwatches);
+        addSatValBar(specColorPanel, R.string.saturation, Prefs.colorAS(this), v -> Prefs.setColorAS(this, v), this::refreshSpecSwatches);
+        addSatValBar(specColorPanel, R.string.value_bright, Prefs.colorAV(this), v -> Prefs.setColorAV(this, v), this::refreshSpecSwatches);
         colorBSwatch = headingWithSwatch(specColorPanel, R.string.color_b, Prefs.colorB(this));
-        addHueBar(specColorPanel, Prefs.colorBH(this), v -> Prefs.setColorBH(this, v));
-        addSatValBar(specColorPanel, R.string.saturation, Prefs.colorBS(this), v -> Prefs.setColorBS(this, v));
-        addSatValBar(specColorPanel, R.string.value_bright, Prefs.colorBV(this), v -> Prefs.setColorBV(this, v));
+        addHueBar(specColorPanel, Prefs.colorBH(this), v -> Prefs.setColorBH(this, v), this::refreshSpecSwatches);
+        addSatValBar(specColorPanel, R.string.saturation, Prefs.colorBS(this), v -> Prefs.setColorBS(this, v), this::refreshSpecSwatches);
+        addSatValBar(specColorPanel, R.string.value_bright, Prefs.colorBV(this), v -> Prefs.setColorBV(this, v), this::refreshSpecSwatches);
         colorPanel.addView(specColorPanel, lp());
         col.addView(colorPanel, lp());
 
@@ -482,6 +484,13 @@ public final class SettingsActivity extends Activity {
         LinearLayout.LayoutParams tbLp = lp();
         tbLp.topMargin = Ui.dp(this, 16);
         col.addView(tapBlackout, tbLp);
+        blackoutPanel = new LinearLayout(this);
+        blackoutPanel.setOrientation(LinearLayout.VERTICAL);
+        blackoutSwatch = headingWithSwatch(blackoutPanel, R.string.blackout_color, Prefs.blackoutColor(this));
+        addHueBar(blackoutPanel, Prefs.blackoutH(this), v -> Prefs.setBlackoutH(this, v), this::refreshBlackoutSwatch);
+        addSatValBar(blackoutPanel, R.string.saturation, Prefs.blackoutS(this), v -> Prefs.setBlackoutS(this, v), this::refreshBlackoutSwatch);
+        addSatValBar(blackoutPanel, R.string.value_bright, Prefs.blackoutV(this), v -> Prefs.setBlackoutV(this, v), this::refreshBlackoutSwatch);
+        col.addView(blackoutPanel, lp());
         tapBlackout.setOnCheckedChangeListener((v, on) -> {
             Prefs.setTapBlackout(this, on);
             refreshTapBlackout();
@@ -514,7 +523,9 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refreshBrightness() {
-        boolean sys = systemBright.isChecked();
+        boolean ambient = ambientBright.isEnabled() && ambientBright.isChecked();
+        systemBright.setEnabled(!ambient);
+        boolean sys = systemBright.isChecked() || ambient;
         brightBar.setEnabled(!sys);
         brightValue.setText(sys ? "" : getString(R.string.brightness_value, brightBar.getProgress()));
     }
@@ -565,10 +576,15 @@ public final class SettingsActivity extends Activity {
     private void refreshTapBlackout() {
         boolean on = tapBlackout.isChecked();
         touchHint.setText(on ? R.string.touch_hint_blackout : R.string.touch_hint);
+        blackoutPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    private void refreshBlackoutSwatch() {
+        blackoutSwatch.setBackgroundColor(Prefs.blackoutColor(this));
     }
 
     private void refreshAmbient() {
-        boolean on = ambientGain.isEnabled() && ambientGain.isChecked();
+        boolean on = ambientBright.isEnabled() && ambientBright.isChecked();
         ambientPanel.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
@@ -624,7 +640,7 @@ public final class SettingsActivity extends Activity {
 
     private interface FloatChoice { void pick(float v); }
 
-    private void addHueBar(LinearLayout col, float current, FloatChoice onPick) {
+    private void addHueBar(LinearLayout col, float current, FloatChoice onPick, Runnable after) {
         heading(col, R.string.hue);
         TextView value = text(getString(R.string.hue_value, hueProgress(current)), 14, Ui.DIM);
         col.addView(value);
@@ -635,12 +651,12 @@ public final class SettingsActivity extends Activity {
                 int deg = p == 360 ? 0 : p;
                 if (fromUser) onPick.pick(deg);
                 value.setText(getString(R.string.hue_value, deg));
-                refreshSpecSwatches();
+                if (after != null) after.run();
             }
         });
     }
 
-    private void addSatValBar(LinearLayout col, int label, float current, FloatChoice onPick) {
+    private void addSatValBar(LinearLayout col, int label, float current, FloatChoice onPick, Runnable after) {
         heading(col, label);
         int pct = Math.round(Prefs.clampF(current, 0f, 1f) * 100f);
         TextView value = text(getString(R.string.percent_value, pct), 14, Ui.DIM);
@@ -651,7 +667,7 @@ public final class SettingsActivity extends Activity {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (fromUser) onPick.pick(p / 100f);
                 value.setText(getString(R.string.percent_value, p));
-                refreshSpecSwatches();
+                if (after != null) after.run();
             }
         });
     }

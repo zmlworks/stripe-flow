@@ -7,8 +7,10 @@ import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.view.Choreographer;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.RoundedCorner;
 import android.view.WindowInsets;
@@ -43,7 +45,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private float autoPeriodScale = Prefs.AUTO_PERIOD_DEFAULT;
     private float hueRate = Prefs.HUE_RATE_DEFAULT;
     private float hueWobble = Prefs.HUE_WOBBLE_DEFAULT;
-    private float ambientGain = 1f;
     private boolean colorSpecified;
     private boolean startHueSet;
     private float startHue = Prefs.HUE_START_DEFAULT;
@@ -54,9 +55,13 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private float aaEdgePx = Prefs.AA_EDGE_DEFAULT;
     private boolean aaWhitePriority;
     private int edgeBlurPx;
+    private float cornerScale = Prefs.EDGE_CORNER_DEFAULT;
+    private boolean blurCutout;
+    private Rect[] cutouts = new Rect[0];
     private final EdgeFade edgeFade = new EdgeFade();
     private int cornerTl, cornerTr, cornerBr, cornerBl;
     private boolean blackout;
+    private int blackoutColor = 0xFF000000;
     private float lastFadeHue = Float.NaN;
     private int lastFadeColor;
     private int[] maskPx, colorPx;
@@ -101,6 +106,9 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         setAutoMotion(Prefs.autoFlowMax(c), Prefs.autoRotMax(c), Prefs.autoShapeK(c),
                 Prefs.autoPeriodScale(c));
         this.hueWobble = Prefs.hueWobble(c);
+        this.cornerScale = Prefs.edgeCornerScale(c);
+        this.blurCutout = Prefs.edgeCutout(c);
+        this.blackoutColor = Prefs.blackoutColor(c);
         applyColorStyle(Prefs.colorSpecified(c), Prefs.startHueSet(c), Prefs.startHue(c),
                 Prefs.colorAH(c), Prefs.colorAS(c), Prefs.colorAV(c),
                 Prefs.colorBH(c), Prefs.colorBS(c), Prefs.colorBV(c));
@@ -144,7 +152,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.autoRotMax = Prefs.AUTO_ROT_DEFAULT;
         this.autoShapeK = Prefs.AUTO_SHAPE_DEFAULT;
         this.autoPeriodScale = Prefs.AUTO_PERIOD_DEFAULT;
-        this.ambientGain = 1f;
         this.colorSpecified = false;
         this.startHueSet = false;
         this.startHue = Prefs.HUE_START_DEFAULT;
@@ -272,15 +279,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         hueWobble = Prefs.clampF(deg, Prefs.HUE_WOBBLE_MIN, Prefs.HUE_WOBBLE_MAX);
     }
 
-    /** Contrast gain 0..1: 1 is the usual field, 0 is the average colour. */
-    void setAmbientGain(float gain) {
-        float g = Prefs.clampF(gain, AmbientGain.GAIN_MIN, AmbientGain.GAIN_MAX);
-        if (Math.abs(g - ambientGain) < 0.005f) return;
-        ambientGain = g;
-        invalidate();
-    }
-
-    float ambientGain() { return ambientGain; }
     int edgeBlurPx() { return edgeBlurPx; }
     boolean filterBitmap() { return paint.isFilterBitmap(); }
     boolean blackout() { return blackout; }
@@ -425,17 +423,54 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     void applyRoundedCorners(WindowInsets insets) {
         if (insets == null || Build.VERSION.SDK_INT < 31) return;
         setCornerRadii(
-                roundedRadius(insets, RoundedCorner.POSITION_TOP_LEFT),
-                roundedRadius(insets, RoundedCorner.POSITION_TOP_RIGHT),
-                roundedRadius(insets, RoundedCorner.POSITION_BOTTOM_RIGHT),
-                roundedRadius(insets, RoundedCorner.POSITION_BOTTOM_LEFT));
+                scaledRadius(insets, RoundedCorner.POSITION_TOP_LEFT),
+                scaledRadius(insets, RoundedCorner.POSITION_TOP_RIGHT),
+                scaledRadius(insets, RoundedCorner.POSITION_BOTTOM_RIGHT),
+                scaledRadius(insets, RoundedCorner.POSITION_BOTTOM_LEFT));
     }
 
-    private static int roundedRadius(WindowInsets insets, int position) {
+    private int scaledRadius(WindowInsets insets, int position) {
         if (Build.VERSION.SDK_INT < 31) return 0;
         RoundedCorner c = insets.getRoundedCorner(position);
-        return c == null ? 0 : Math.max(0, c.getRadius());
+        int r = c == null ? 0 : Math.max(0, c.getRadius());
+        return Math.max(0, Math.round(r * cornerScale));
     }
+
+    void setCornerScale(float scale) {
+        float s = Prefs.clampF(scale, Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX);
+        if (s == cornerScale) return;
+        cornerScale = s;
+        invalidate();
+    }
+
+    void setBlurCutout(boolean on) {
+        if (on == blurCutout) return;
+        blurCutout = on;
+        if (!on) cutouts = new Rect[0];
+        invalidate();
+    }
+
+    void setCutouts(Rect[] rects) {
+        if (rects == null || rects.length == 0) {
+            if (cutouts.length == 0) return;
+            cutouts = new Rect[0];
+            invalidate();
+            return;
+        }
+        Rect[] next = new Rect[rects.length];
+        for (int i = 0; i < rects.length; i++) next[i] = new Rect(rects[i]);
+        cutouts = next;
+        invalidate();
+    }
+
+    void setBlackoutColor(int color) {
+        int c = 0xFF000000 | color;
+        if (c == blackoutColor) return;
+        blackoutColor = c;
+        if (blackout) invalidate();
+    }
+
+    int blackoutColor() { return blackoutColor; }
 
     private void syncEdgeFadeColor(float hueDeg, boolean force) {
         int colA, colB;
@@ -499,7 +534,26 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
 
     @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
         applyRoundedCorners(insets);
+        applyCutouts(insets);
         return super.onApplyWindowInsets(insets);
+    }
+
+    void applyCutouts(WindowInsets insets) {
+        if (!blurCutout || insets == null || Build.VERSION.SDK_INT < 28) {
+            setCutouts(null);
+            return;
+        }
+        DisplayCutout cut = insets.getDisplayCutout();
+        if (cut == null) {
+            setCutouts(null);
+            return;
+        }
+        java.util.List<Rect> list = cut.getBoundingRects();
+        if (list == null || list.isEmpty()) {
+            setCutouts(null);
+            return;
+        }
+        setCutouts(list.toArray(new Rect[0]));
     }
 
     @Override protected void onAttachedToWindow() {
@@ -514,20 +568,14 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
 
     @Override protected void onDraw(Canvas c) {
         if (blackout) {
-            c.drawColor(0xFF000000);
+            c.drawColor(blackoutColor);
             return;
         }
         c.drawPaint(paint);
-        if (ambientGain < 0.995f) {
-            if (edgeFade.color() == 0) syncEdgeFadeColor(Float.isNaN(lastHue) ? 0f : lastHue, true);
-            int mix = edgeFade.color() == 0 ? StripePattern.perceivedMix(
-                    StripePattern.WHITE, StripePattern.BLACK, widthA, widthB) : edgeFade.color();
-            int a = Math.round((1f - ambientGain) * 255f);
-            if (a > 0) c.drawColor((a << 24) | (mix & 0x00FFFFFF));
-        }
         if (edgeBlurPx > 0) {
             int vw = getWidth(), vh = getHeight();
-            edgeFade.ensure(vw, vh, edgeBlurPx, cornerTl, cornerTr, cornerBr, cornerBl);
+            edgeFade.ensure(vw, vh, edgeBlurPx, cornerTl, cornerTr, cornerBr, cornerBl,
+                    blurCutout ? cutouts : null);
             if (edgeFade.color() == 0) syncEdgeFadeColor(Float.isNaN(lastHue) ? 0f : lastHue, true);
             edgeFade.draw(c);
         }

@@ -3,8 +3,8 @@ package com.zmlworks.stripeflow;
 /**
  * Non-linear slider maps so the low end of wide ranges stays usable.
  * Flow speed uses a square curve (0..300 px/s). Rotation speed uses a cube
- * (0..90 °/s). Distribution scale is logarithmic (0.1×..5×). Hue rate uses
- * a cube (0..36 °/s) so the slow end stays usable and 0 is included.
+ * (0..90 °/s). Period scale is logarithmic. Hue rate uses a cube (0..36 °/s)
+ * so the slow end stays usable and 0 is included.
  */
 final class Scales {
     private Scales() {}
@@ -83,15 +83,27 @@ final class Scales {
         return Math.round(STEPS * t);
     }
 
-    static float luxFromProgress(int progress) {
-        float t = unit(progress);
-        return AmbientGain.LUX_MIN * (float) Math.pow(AmbientGain.LUX_MAX / AmbientGain.LUX_MIN, t);
+    static float ambientMultFromProgress(int progress) {
+        return AmbientBrightness.MULT_MIN + unit(progress)
+                * (AmbientBrightness.MULT_MAX - AmbientBrightness.MULT_MIN);
     }
 
-    static int progressFromLux(float lux) {
-        lux = Prefs.clampF(lux, AmbientGain.LUX_MIN, AmbientGain.LUX_MAX);
-        double u = Math.log(lux / AmbientGain.LUX_MIN) / Math.log(AmbientGain.LUX_MAX / AmbientGain.LUX_MIN);
-        return Math.round(STEPS * (float) u);
+    static int progressFromAmbientMult(float v) {
+        v = Prefs.clampF(v, AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX);
+        float t = (v - AmbientBrightness.MULT_MIN)
+                / (AmbientBrightness.MULT_MAX - AmbientBrightness.MULT_MIN);
+        return Math.round(STEPS * t);
+    }
+
+    static float cornerScaleFromProgress(int progress) {
+        return Prefs.EDGE_CORNER_MIN + unit(progress)
+                * (Prefs.EDGE_CORNER_MAX - Prefs.EDGE_CORNER_MIN);
+    }
+
+    static int progressFromCornerScale(float v) {
+        v = Prefs.clampF(v, Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX);
+        float t = (v - Prefs.EDGE_CORNER_MIN) / (Prefs.EDGE_CORNER_MAX - Prefs.EDGE_CORNER_MIN);
+        return Math.round(STEPS * t);
     }
 
     static float hueRateFromProgress(int progress) {

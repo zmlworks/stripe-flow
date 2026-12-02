@@ -37,14 +37,11 @@
     <string name="hue_wobble">色の揺れ幅</string>
     <string name="hue_wobble_value">±%s°</string>
     <string name="hue_wobble_hint">色の変化の速さに、この幅のゆるい揺れを足します。速さが固定のときは揺れません</string>
-    <string name="ambient_gain">周囲の明るさで縞の濃さを変える</string>
-    <string name="ambient_hint">暗い所と明るい所で、縞の2色の差（濃さ）を変えます。1 は今のまま、0 に近づけると平均色へ溶けます。切替の明るさを中心に、対数で滑らかに移ります。照度センサーは縞の表示中だけ使います</string>
+    <string name="ambient_brightness">周囲の明るさで画面の明るさを変える</string>
+    <string name="ambient_hint">縞の表示中だけ照度センサーを読み、このアプリの対数の基準曲線に倍率を掛けて、この画面の明るさにします。端末の自動明るさそのものは変えません。1 倍はこのアプリの基準曲線です。センサーは約 0.5 秒ごとに読みます</string>
     <string name="ambient_unavailable">この端末には照度センサーがありません</string>
-    <string name="ambient_dark">暗い所の濃さ</string>
-    <string name="ambient_bright">明るい所の濃さ</string>
-    <string name="ambient_gain_value">%s</string>
-    <string name="ambient_lux">切替の明るさ</string>
-    <string name="ambient_lux_value">%s lx</string>
+    <string name="ambient_mult">明るさの倍率</string>
+    <string name="ambient_mult_value">%s 倍</string>
     <string name="color">色</string>
     <string name="color_bw">白黒</string>
     <string name="color_mode">色モード</string>
@@ -70,10 +67,16 @@
     <string name="aa_white_priority_hint">白い帯の幅を保ち、中間色は黒側だけに出ます</string>
     <string name="tap_blackout">タップで画面を暗くする</string>
     <string name="edge_blur">枠をぼかす</string>
-    <string name="edge_blur_hint">画面の端を、縞の平均色へ溶かします。角の丸みに合わせます</string>
+    <string name="edge_blur_hint">画面の端を、縞の平均色へ溶かします。角は円ではなく、少し四角に近い超楕円で描きます</string>
     <string name="edge_blur_width">ぼかしの幅</string>
     <string name="edge_blur_value">%d px</string>
+    <string name="edge_corner_scale">角の丸みの倍率</string>
+    <string name="edge_corner_scale_value">%s 倍</string>
+    <string name="edge_corner_hint">端末が伝える角の半径に掛けます。実機の角が円より四角に近いときや、隅の溶けが足りないときは、少し大きくします</string>
+    <string name="edge_cutout">カメラ穴のまわりもぼかす</string>
+    <string name="edge_cutout_hint">画面の切り欠きやカメラ穴のまわりを、同じ幅で平均色へ溶かします。初期値はオフです</string>
+    <string name="blackout_color">覆う色</string>
     <string name="start">開始</string>
     <string name="touch_hint">全画面表示中に画面をタッチすると、この設定に戻ります</string>
-    <string name="touch_hint_blackout">全画面表示中に画面をタッチすると、いったん真っ暗になります。もう一度タッチするか、戻る操作でこの設定に戻ります</string>
+    <string name="touch_hint_blackout">全画面表示中に画面をタッチすると、選んだ色で画面を覆います。もう一度タッチするか、戻る操作でこの設定に戻ります</string>
 </resources>

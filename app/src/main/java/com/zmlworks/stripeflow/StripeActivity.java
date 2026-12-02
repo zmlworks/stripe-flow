@@ -28,17 +28,19 @@ public final class StripeActivity extends Activity {
     private boolean blackout;
     private boolean tapBlackout;
     private boolean useAmbient;
-    private float ambientDark, ambientBright, ambientLux;
+    private float ambientMult;
+    private float ambientLuxSmoothed = Float.NaN;
     private SensorManager sensors;
     private Sensor light;
     private long lastLightMs;
     private final SensorEventListener lightListener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent e) {
-            if (blackout || view == null || e == null || e.values == null || e.values.length == 0) return;
+            if (blackout || e == null || e.values == null || e.values.length == 0) return;
             long now = SystemClock.elapsedRealtime();
-            if (lastLightMs != 0L && now - lastLightMs < AmbientGain.SAMPLE_INTERVAL_MS) return;
+            if (lastLightMs != 0L && now - lastLightMs < AmbientBrightness.SAMPLE_INTERVAL_MS) return;
             lastLightMs = now;
-            view.setAmbientGain(AmbientGain.gain(e.values[0], ambientDark, ambientBright, ambientLux));
+            ambientLuxSmoothed = AmbientBrightness.smooth(ambientLuxSmoothed, e.values[0]);
+            applyStripeWindowFlags();
         }
         @Override public void onAccuracyChanged(Sensor s, int a) {}
     };
@@ -55,10 +57,8 @@ public final class StripeActivity extends Activity {
         }
         w.setAttributes(lp);
         tapBlackout = Prefs.tapBlackout(this);
-        useAmbient = Prefs.ambientGain(this);
-        ambientDark = Prefs.ambientDark(this);
-        ambientBright = Prefs.ambientBright(this);
-        ambientLux = Prefs.ambientLux(this);
+        useAmbient = Prefs.ambientBrightness(this) && LightSensors.available(this);
+        ambientMult = Prefs.ambientMult(this);
         view = new StripeView(this);
         setContentView(view);
         view.requestApplyInsets();
@@ -83,6 +83,7 @@ public final class StripeActivity extends Activity {
     @Override protected void onPause() {
         stopLight();
         if (view != null) view.setRunning(false);
+        restoreSystemBrightness();
         super.onPause();
     }
 
@@ -124,9 +125,24 @@ public final class StripeActivity extends Activity {
             if (view != null) view.setKeepScreenOn(true);
         }
         WindowManager.LayoutParams lp = w.getAttributes();
-        lp.screenBrightness = blackout
-                ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                : Prefs.windowBrightness(this);
+        lp.screenBrightness = currentWindowBrightness();
+        w.setAttributes(lp);
+    }
+
+    private float currentWindowBrightness() {
+        if (blackout) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (useAmbient) {
+            if (Float.isNaN(ambientLuxSmoothed)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            return AmbientBrightness.windowBrightness(ambientLuxSmoothed, ambientMult);
+        }
+        return Prefs.windowBrightness(this);
+    }
+
+    private void restoreSystemBrightness() {
+        Window w = getWindow();
+        if (w == null) return;
+        WindowManager.LayoutParams lp = w.getAttributes();
+        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         w.setAttributes(lp);
     }
 
@@ -136,7 +152,7 @@ public final class StripeActivity extends Activity {
         if (sensors == null) return;
         if (light == null) light = sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (light == null) return;
-        sensors.registerListener(lightListener, light, AmbientGain.SAMPLE_INTERVAL_US);
+        sensors.registerListener(lightListener, light, AmbientBrightness.SAMPLE_INTERVAL_US);
     }
 
     private void stopLight() {

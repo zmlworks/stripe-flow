@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode;
 @Config(sdk = 35, qualifiers = "w360dp-h800dp-port-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ScreenshotsTest {
-    static final int W = 1080, H = 7000;
+    static final int W = 1080, H = 8000;
     static final File DIR = new File("build/reports/screens");
 
     @Before public void pretendLightSensor() {
@@ -79,17 +79,29 @@ public class ScreenshotsTest {
         Prefs.sp(app).edit().clear().commit();
     }
 
-    @Test public void settingsScreenAmbientGain() throws Exception {
+    @Test public void settingsScreenAmbientBrightness() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
-        Prefs.setAmbientGain(app, true);
-        Prefs.setAmbientDark(app, 0.5f);
-        Prefs.setAmbientBright(app, 1f);
-        Prefs.setAmbientLux(app, 100f);
+        Prefs.setAmbientBrightness(app, true);
+        Prefs.setAmbientMult(app, 1.3f);
         Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         Bitmap bmp = drawActivity(a);
         assertTrue(countColor(bmp, Ui.TEXT) > 100);
         save(bmp, "settings-ambient.png");
+        Prefs.sp(app).edit().clear().commit();
+    }
+
+    @Test public void settingsScreenBlackoutColor() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Prefs.sp(app).edit().clear().commit();
+        Prefs.setTapBlackout(app, true);
+        Prefs.setBlackoutH(app, 0f);
+        Prefs.setBlackoutS(app, 0f);
+        Prefs.setBlackoutV(app, 0f);
+        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        Bitmap bmp = drawActivity(a);
+        assertTrue(countColor(bmp, Ui.TEXT) > 100);
+        save(bmp, "settings-blackout.png");
         Prefs.sp(app).edit().clear().commit();
     }
 
@@ -129,6 +141,8 @@ public class ScreenshotsTest {
         Prefs.setAntiAlias(app, true);
         Prefs.setEdgeBlur(app, true);
         Prefs.setEdgeBlurWidth(app, 64);
+        Prefs.setEdgeCornerScale(app, 1.2f);
+        Prefs.setEdgeCutout(app, true);
         Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         Bitmap bmp = drawActivity(a);
         assertTrue(countColor(bmp, Ui.TEXT) > 100);

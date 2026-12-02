@@ -7,12 +7,16 @@ import android.graphics.Rect;
 
 /**
  * A soft fade from the stripe field to the perceived average colour, following
- * the rounded corners of the display. Only the four edge bands and four
- * corner tiles are drawn; the centre is left untouched, so a colour filter
+ * the rounded corners of the display (a squircle / superellipse of power 4,
+ * not a circle). Only the four edge bands, four corner tiles, and optional
+ * cutout tiles are drawn; the centre is left untouched, so a colour filter
  * cannot tint the stripes. The alpha tiles are rebuilt when the size, blur
- * width or corner radii change. Recolouring is {@link Paint#setColor}.
+ * width, corner radii or cutouts change. Recolouring is {@link Paint#setColor}.
  */
 final class EdgeFade {
+    /** Superellipse power. 2 is a circle; 4 is a squircle that stays closer to the box corner. */
+    static final float CORNER_POWER = 4f;
+
     private int width, height, blur, rtl, rtr, rbr, rbl;
     private int color = 0;
     private final Paint paint = new Paint(0);
@@ -24,11 +28,32 @@ final class EdgeFade {
     /** blur x 1, x = 0 is the outer (opaque) end. */
     private Bitmap hRamp;
     private Bitmap tl, tr, br, bl;
+    private Rect[] cutouts = new Rect[0];
+    private Bitmap[] cutoutTiles = new Bitmap[0];
+    private int[] cutoutOx = new int[0], cutoutOy = new int[0];
 
     EdgeFade() {
         paint.setDither(false);
         paint.setFilterBitmap(false);
         paint.setAntiAlias(false);
+    }
+
+    /**
+     * Signed distance from a top-left corner pocket to a squircle of the given
+     * radius: positive inward, zero on the curve, negative in the cut-off.
+     */
+    static float cornerDist(float x, float y, int radius) {
+        if (radius > 0 && x < radius && y < radius) {
+            float u = (radius - x) / radius;
+            float v = (radius - y) / radius;
+            if (u < 0f) u = 0f;
+            if (v < 0f) v = 0f;
+            double p = Math.pow(
+                    Math.pow(u, CORNER_POWER) + Math.pow(v, CORNER_POWER),
+                    1.0 / CORNER_POWER);
+            return radius * (1f - (float) p);
+        }
+        return Math.min(x, y);
     }
 
     /**
@@ -38,19 +63,41 @@ final class EdgeFade {
     static float distToRoundedEdge(float x, float y, int width, int height,
                                    int rtl, int rtr, int rbr, int rbl) {
         if (width <= 0 || height <= 0) return 0f;
-        if (x < rtl && y < rtl && rtl > 0) {
-            return rtl - (float) Math.hypot(rtl - x, rtl - y);
-        }
+        if (x < rtl && y < rtl && rtl > 0) return cornerDist(x, y, rtl);
         if (x > width - rtr && y < rtr && rtr > 0) {
-            return rtr - (float) Math.hypot(x - (width - rtr), rtr - y);
+            return cornerDist(width - x, y, rtr);
         }
         if (x > width - rbr && y > height - rbr && rbr > 0) {
-            return rbr - (float) Math.hypot(x - (width - rbr), y - (height - rbr));
+            return cornerDist(width - x, height - y, rbr);
         }
         if (x < rbl && y > height - rbl && rbl > 0) {
-            return rbl - (float) Math.hypot(rbl - x, y - (height - rbl));
+            return cornerDist(x, height - y, rbl);
         }
         return Math.min(Math.min(x, y), Math.min(width - x, height - y));
+    }
+
+    /**
+     * Signed distance to a stadium / circular rounded rectangle (radius is
+     * half the shorter side). Positive outside, negative or zero inside.
+     */
+    static float distToRoundRect(float x, float y, float left, float top, float right, float bottom) {
+        float w = right - left, h = bottom - top;
+        if (w <= 0f || h <= 0f) return Float.POSITIVE_INFINITY;
+        float cr = Math.min(w, h) * 0.5f;
+        float cx = (left + right) * 0.5f;
+        float cy = (top + bottom) * 0.5f;
+        float qx = Math.abs(x - cx) - (w * 0.5f - cr);
+        float qy = Math.abs(y - cy) - (h * 0.5f - cr);
+        float ox = Math.max(qx, 0f), oy = Math.max(qy, 0f);
+        return Math.min(Math.max(qx, qy), 0f) + (float) Math.hypot(ox, oy) - cr;
+    }
+
+    /** Opacity of the fade around a cutout: 1 inside and on the edge, 0 past {@code blur}. */
+    static float cutoutAlpha(float x, float y, float left, float top, float right, float bottom, float blur) {
+        if (blur <= 0f) return 0f;
+        float d = distToRoundRect(x, y, left, top, right, bottom);
+        if (d <= 0f) return 1f;
+        return alphaAtDist(d, blur);
     }
 
     /** Opacity of the overlay: 1 on or outside the physical edge, 0 past {@code blur}. */
@@ -78,12 +125,7 @@ final class EdgeFade {
      */
     static float cornerAlpha(float x, float y, int radius, float blur) {
         if (blur <= 0f) return 0f;
-        float d;
-        if (radius > 0 && x < radius && y < radius) {
-            d = radius - (float) Math.hypot(radius - x, radius - y);
-        } else {
-            d = Math.min(x, y);
-        }
+        float d = cornerDist(x, y, radius);
         if (d <= 0f) return 1f;
         return alphaAtDist(d, blur);
     }
@@ -99,13 +141,20 @@ final class EdgeFade {
     }
 
     void ensure(int width, int height, int blur, int rtl, int rtr, int rbr, int rbl) {
+        ensure(width, height, blur, rtl, rtr, rbr, rbl, null);
+    }
+
+    void ensure(int width, int height, int blur, int rtl, int rtr, int rbr, int rbl,
+                Rect[] cutoutRects) {
         int b = clampBlur(blur, width, height);
         int ctl = clampCorner(rtl, width, height);
         int ctr = clampCorner(rtr, width, height);
         int cbr = clampCorner(rbr, width, height);
         int cbl = clampCorner(rbl, width, height);
+        Rect[] cuts = copyCutouts(cutoutRects);
         if (this.width == width && this.height == height && this.blur == b
                 && this.rtl == ctl && this.rtr == ctr && this.rbr == cbr && this.rbl == cbl
+                && sameCutouts(this.cutouts, cuts)
                 && vRamp != null) {
             return;
         }
@@ -116,6 +165,7 @@ final class EdgeFade {
         this.rtr = ctr;
         this.rbr = cbr;
         this.rbl = cbl;
+        this.cutouts = cuts;
         recycleTiles();
         if (b <= 0 || width <= 0 || height <= 0) return;
         vRamp = makeVRamp(b);
@@ -124,6 +174,28 @@ final class EdgeFade {
         tr = makeCorner(ctr, b);
         br = makeCorner(cbr, b);
         bl = makeCorner(cbl, b);
+        makeCutoutTiles();
+    }
+
+    private static Rect[] copyCutouts(Rect[] src) {
+        if (src == null || src.length == 0) return new Rect[0];
+        int n = 0;
+        for (Rect r : src) if (r != null && r.width() > 0 && r.height() > 0) n++;
+        Rect[] out = new Rect[n];
+        int i = 0;
+        for (Rect r : src) {
+            if (r != null && r.width() > 0 && r.height() > 0) out[i++] = new Rect(r);
+        }
+        return out;
+    }
+
+    private static boolean sameCutouts(Rect[] a, Rect[] b) {
+        if (a == b) return true;
+        if (a == null || b == null || a.length != b.length) return false;
+        for (int i = 0; i < a.length; i++) {
+            if (!a[i].equals(b[i])) return false;
+        }
+        return true;
     }
 
     private void recycleTiles() {
@@ -133,6 +205,10 @@ final class EdgeFade {
         tr = recycle(tr);
         br = recycle(br);
         bl = recycle(bl);
+        for (int i = 0; i < cutoutTiles.length; i++) cutoutTiles[i] = recycle(cutoutTiles[i]);
+        cutoutTiles = new Bitmap[0];
+        cutoutOx = new int[0];
+        cutoutOy = new int[0];
     }
 
     private static Bitmap recycle(Bitmap b) {
@@ -176,6 +252,36 @@ final class EdgeFade {
         return bmp;
     }
 
+    private void makeCutoutTiles() {
+        int n = cutouts.length;
+        cutoutTiles = new Bitmap[n];
+        cutoutOx = new int[n];
+        cutoutOy = new int[n];
+        int b = blur;
+        for (int i = 0; i < n; i++) {
+            Rect r = cutouts[i];
+            int ox = r.left - b;
+            int oy = r.top - b;
+            int tw = r.width() + 2 * b;
+            int th = r.height() + 2 * b;
+            if (tw <= 0 || th <= 0) continue;
+            Bitmap bmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ALPHA_8);
+            bmp.setDensity(Bitmap.DENSITY_NONE);
+            int[] px = new int[tw];
+            for (int y = 0; y < th; y++) {
+                float wy = oy + y + 0.5f;
+                for (int x = 0; x < tw; x++) {
+                    float a = cutoutAlpha(ox + x + 0.5f, wy, r.left, r.top, r.right, r.bottom, b);
+                    px[x] = Math.round(a * 255f) << 24;
+                }
+                bmp.setPixels(px, 0, tw, 0, y, tw, 1);
+            }
+            cutoutTiles[i] = bmp;
+            cutoutOx[i] = ox;
+            cutoutOy[i] = oy;
+        }
+    }
+
     void setColor(int rgb) {
         int c = 0xFF000000 | rgb;
         if (c == color && paint.getColor() == c && paint.getColorFilter() == null) return;
@@ -195,6 +301,9 @@ final class EdgeFade {
         if (tr != null) n += tr.getWidth() * tr.getHeight();
         if (br != null) n += br.getWidth() * br.getHeight();
         if (bl != null) n += bl.getWidth() * bl.getHeight();
+        for (Bitmap b : cutoutTiles) {
+            if (b != null) n += b.getWidth() * b.getHeight();
+        }
         return n;
     }
 
@@ -207,6 +316,8 @@ final class EdgeFade {
         int midX = width / 2;
         int midY = height / 2;
 
+        c.save();
+        clipOutCutouts(c, b);
         int topL = rtl + b, topR = width - rtr - b;
         if (topR > topL) {
             srcV.set(0, 0, 1, b);
@@ -243,6 +354,22 @@ final class EdgeFade {
         drawCorner(c, tr, width, 0, -1, 1, midX, 0, width, midY);
         drawCorner(c, br, width, height, -1, -1, midX, midY, width, height);
         drawCorner(c, bl, 0, height, 1, -1, 0, midY, midX, height);
+        c.restore();
+        drawCutouts(c);
+    }
+
+    private void clipOutCutouts(Canvas c, int b) {
+        for (Rect r : cutouts) {
+            c.clipOutRect(r.left - b, r.top - b, r.right + b, r.bottom + b);
+        }
+    }
+
+    private void drawCutouts(Canvas c) {
+        for (int i = 0; i < cutoutTiles.length; i++) {
+            Bitmap tile = cutoutTiles[i];
+            if (tile == null) continue;
+            c.drawBitmap(tile, cutoutOx[i], cutoutOy[i], paint);
+        }
     }
 
     private void drawCorner(Canvas c, Bitmap tile, int ox, int oy, int sx, int sy,
