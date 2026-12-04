@@ -170,13 +170,14 @@ final class EdgeFade {
         int ctr = clampCorner(rtr, width, height);
         int cbr = clampCorner(rbr, width, height);
         int cbl = clampCorner(rbl, width, height);
-        Rect[] cuts = (cb > 0) ? copyCutouts(cutoutRects) : new Rect[0];
+        boolean cutsOk = (cb <= 0) ? this.cutouts.length == 0
+                : sameCutouts(this.cutouts, cutoutRects);
         boolean haveEdge = b > 0 && vRamp != null;
-        boolean haveCuts = cuts.length == 0 || cutoutTiles.length == cuts.length;
+        boolean haveCuts = this.cutouts.length == 0 || cutoutTiles.length == this.cutouts.length;
         if (this.width == width && this.height == height && this.blur == b
                 && this.cutoutBlur == cb
                 && this.rtl == ctl && this.rtr == ctr && this.rbr == cbr && this.rbl == cbl
-                && sameCutouts(this.cutouts, cuts)
+                && cutsOk
                 && (b <= 0 || haveEdge) && haveCuts) {
             return;
         }
@@ -188,7 +189,7 @@ final class EdgeFade {
         this.rtr = ctr;
         this.rbr = cbr;
         this.rbl = cbl;
-        this.cutouts = cuts;
+        this.cutouts = (cb > 0) ? copyCutouts(cutoutRects) : new Rect[0];
         recycleTiles();
         if (width <= 0 || height <= 0) return;
         if (b > 0) {
@@ -214,11 +215,20 @@ final class EdgeFade {
         return out;
     }
 
-    private static boolean sameCutouts(Rect[] a, Rect[] b) {
-        if (a == b) return true;
-        if (a == null || b == null || a.length != b.length) return false;
-        for (int i = 0; i < a.length; i++) {
-            if (!a[i].equals(b[i])) return false;
+    /** {@code have} is the filtered copy we keep; {@code src} is the caller's list. */
+    private static boolean sameCutouts(Rect[] have, Rect[] src) {
+        int n = 0;
+        if (src != null) {
+            for (Rect r : src) if (r != null && r.width() > 0 && r.height() > 0) n++;
+        }
+        if (have.length != n) return false;
+        if (src == null) return true;
+        int i = 0;
+        for (Rect r : src) {
+            if (r != null && r.width() > 0 && r.height() > 0) {
+                if (!have[i].equals(r)) return false;
+                i++;
+            }
         }
         return true;
     }

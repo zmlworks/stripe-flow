@@ -192,6 +192,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         applyHueAt(0f);
         if (colorScheme != StripePattern.SCHEME_COLOR) syncEdgeFadeColor(0f, true);
         applyPose(this.angle, Float.NaN, Float.NaN, this.offset);
+        syncFrames();
     }
 
     /**
@@ -307,6 +308,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         if (colorScheme != StripePattern.SCHEME_COLOR) syncEdgeFadeColor(0f, true);
         else if (colorSpecified) applySpecifiedColors(true);
         invalidate();
+        syncFrames();
     }
 
     private void applyHueAt(float t) {
@@ -479,6 +481,17 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         edgeFade.setColor(mix);
     }
 
+    /**
+     * The picture is still changing: flow, rotation, or a drifting colour.
+     * A wandering pivot alone does not move the stripes, so it does not
+     * keep the frame loop running.
+     */
+    boolean animating() {
+        if (speed != 0f) return true;
+        if (rotate && rotDegPerSec != 0f) return true;
+        return colorScheme == StripePattern.SCHEME_COLOR && !colorSpecified && hueRate > 0f;
+    }
+
     void setRunning(boolean run) {
         if (blackout) run = false;
         if (run == running) return;
@@ -486,7 +499,15 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         if (run) {
             startNanos = System.nanoTime();
             resetMotion();
-            if (liveFrames()) Choreographer.getInstance().postFrameCallback(this);
+        }
+        syncFrames();
+    }
+
+    /** Post the next frame only when the activity is live and the picture will change. */
+    private void syncFrames() {
+        if (running && animating() && liveFrames()) {
+            Choreographer.getInstance().removeFrameCallback(this);
+            Choreographer.getInstance().postFrameCallback(this);
         } else {
             Choreographer.getInstance().removeFrameCallback(this);
         }
@@ -502,14 +523,15 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     }
 
     @Override public void doFrame(long frameTimeNanos) {
-        if (!running) return;
+        if (!running || !animating()) return;
         setElapsedNanos(frameTimeNanos - startNanos);
-        if (running && liveFrames()) Choreographer.getInstance().postFrameCallback(this);
+        syncFrames();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         havePivot = false;
+        if (!animating()) applyPose(angle, Float.NaN, Float.NaN, offset);
     }
 
     @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
