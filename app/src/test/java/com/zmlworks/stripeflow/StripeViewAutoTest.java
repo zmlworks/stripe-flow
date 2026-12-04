@@ -123,6 +123,95 @@ public class StripeViewAutoTest {
         assertEquals(0, v.edgeBlurPx());
     }
 
+    /**
+     * 1 px stripes, AA off, every random motion on, uneven frame times: the
+     * phase at a fixed screen pixel only ever moves by what the speeds allow
+     * in that frame, so there is no jump when the motion slows or stops.
+     */
+    @Test public void onePixelPhaseIsContinuousWithEveryMotionRandom() {
+        StripeView v = view();
+        long seed = 99L;
+        float speed = 3f, rot = 5f;
+        v.configure(1, 1, speed, Prefs.DIR_DOWN_RIGHT, true, rot, Prefs.ROT_CW, true, seed, false,
+                StripePattern.SCHEME_BW);
+        v.setMotionWobble(true, true, true, 2.5f, 2.5f, 2.5f);
+        java.util.Random r = new java.util.Random(1);
+        float x = 30f, y = 220f;
+        double reach = 256 * Math.sqrt(2);
+        long t = 0L;
+        v.setElapsedNanos(t);
+        float prev = StripePattern.phase(x, y, v.pivotX(), v.pivotY(), v.angle(), v.offset());
+        int slow = 0;
+        for (int i = 0; i < 60 * 180; i++) {
+            long dtNs = (long) (1e9 / 60 * (0.6 + 0.8 * r.nextDouble()));
+            t += dtNs;
+            v.setElapsedNanos(t);
+            float ph = StripePattern.phase(x, y, v.pivotX(), v.pivotY(), v.angle(), v.offset());
+            double d = ph - prev;
+            d -= 2 * Math.round(d / 2);
+            double dt = dtNs / 1e9;
+            double limit = (speed + Math.toRadians(rot) * reach) * dt + 1e-3;
+            assertTrue("jump " + d + " > " + limit + " at frame " + i, Math.abs(d) <= limit);
+            if (Math.abs(d) < 0.01) slow++;
+            prev = ph;
+        }
+        assertTrue("the run should pass through near-stops, slow=" + slow, slow > 0);
+    }
+
+    /** With no flow and no rotation, a wandering pivot leaves every pixel unchanged. */
+    @Test public void wanderingPivotAloneKeepsThePictureStill() {
+        StripeView v = view();
+        v.configure(1, 1, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, true, 5L, false,
+                StripePattern.SCHEME_BW);
+        v.setMotionWobble(false, false, true, 5f, 5f, 5f);
+        float[][] pts = {{0f, 0f}, {30f, 200f}, {255f, 128f}};
+        float[] first = new float[pts.length];
+        for (int i = 0; i <= 60 * 120; i++) {
+            v.setElapsedNanos(i * (1_000_000_000L / 60L));
+            for (int k = 0; k < pts.length; k++) {
+                float ph = StripePattern.phase(pts[k][0], pts[k][1], v.pivotX(), v.pivotY(), v.angle(), v.offset());
+                if (i == 0) {
+                    first[k] = ph;
+                } else {
+                    double d = ph - first[k];
+                    d -= 2 * Math.round(d / 2);
+                    assertEquals("pixel " + k + " frame " + i, 0.0, d, 2e-3);
+                }
+            }
+        }
+    }
+
+    /** A varying speed is integrated, never multiplied by the elapsed time. */
+    @Test public void slowingRandomFlowNeverJumpsBack() {
+        StripeView v = view();
+        long seed = 3L;
+        v.configure(1, 1, 20f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed, false,
+                StripePattern.SCHEME_BW);
+        v.setMotionWobble(true, false, false, 2.5f, 2.5f, 2.5f);
+        double ref = 0;
+        long step = 1_000_000_000L / 60L;
+        for (int i = 1; i <= 60 * 60; i++) {
+            v.setElapsedNanos(i * step);
+            float mid = (float) ((i - 0.5) * step / 1e9);
+            ref += SmoothDrift.flowSpeed(mid, seed, 20f, 2.5f, 1f) * (step / 1e9);
+            double want = ref % 2;
+            if (want < 0) want += 2;
+            double d = v.offset() - want;
+            d -= 2 * Math.round(d / 2);
+            assertEquals("frame " + i, 0.0, d, 1e-3);
+        }
+    }
+
+    @Test public void timeGoingBackwardsStartsOver() {
+        StripeView v = view();
+        v.configure(4, 4, 10f, Prefs.DIR_DOWN_RIGHT, true, 5f, Prefs.ROT_CW, false, 1L, false,
+                StripePattern.SCHEME_BW);
+        v.setElapsedNanos(1_000_000_000L);
+        v.setElapsedNanos(0L);
+        assertEquals(0f, v.offset(), 1e-5f);
+        assertEquals(StripePattern.BASE_ANGLE_RAD, v.angle(), 1e-6f);
+    }
+
     private static StripeView view() {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
         int s = 256;

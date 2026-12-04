@@ -48,7 +48,9 @@ final class Prefs {
     static final String EDGE_CUTOUT = "edge_blur_cutout";
     static final String EDGE_CUTOUT_WIDTH = "edge_cutout_width_px";
     static final String SOLID = "solid_color";
-    static final String SOLID_USE_BRIGHT = "solid_use_brightness";
+    static final String SOLID_SET_BRIGHT = "solid_set_brightness";
+    static final String SOLID_BRIGHT_OS = "solid_brightness_os";
+    static final String SOLID_BRIGHT = "solid_brightness";
     static final String BLACKOUT_H = "blackout_h";
     static final String BLACKOUT_S = "blackout_s";
     static final String BLACKOUT_V = "blackout_v";
@@ -65,7 +67,7 @@ final class Prefs {
     static final float HUE_START_DEFAULT = 0f;
     static final float COLOR_A_H_DEFAULT = 120f, COLOR_B_H_DEFAULT = 300f;
     static final float COLOR_SV_DEFAULT = 1f;
-    static final float BRIGHT_DEFAULT = 1f;
+    static final float BRIGHT_DEFAULT = 1f, SOLID_BRIGHT_DEFAULT = 0.5f;
     static final float ROT_MIN = 0f, ROT_MAX = 90f, ROT_DEFAULT = 0.5f;
     /** +1 = clockwise on screen (y down), -1 = counterclockwise. */
     static final int ROT_CW = 1, ROT_CCW = -1, ROT_DIR_DEFAULT = ROT_CW;
@@ -352,12 +354,35 @@ final class Prefs {
         sp(c).edit().putBoolean(SOLID, v).apply();
     }
 
-    static boolean solidUseBrightness(Context c) {
-        return sp(c).getBoolean(SOLID_USE_BRIGHT, false);
+    /** Off: the solid cover keeps the brightness of the stripes. On: its own setting. */
+    static boolean solidSetBrightness(Context c) {
+        return sp(c).getBoolean(SOLID_SET_BRIGHT, false);
     }
 
-    static void setSolidUseBrightness(Context c, boolean v) {
-        sp(c).edit().putBoolean(SOLID_USE_BRIGHT, v).apply();
+    static void setSolidSetBrightness(Context c, boolean v) {
+        sp(c).edit().putBoolean(SOLID_SET_BRIGHT, v).apply();
+    }
+
+    static boolean solidBrightnessOs(Context c) {
+        return sp(c).getBoolean(SOLID_BRIGHT_OS, false);
+    }
+
+    static void setSolidBrightnessOs(Context c, boolean v) {
+        sp(c).edit().putBoolean(SOLID_BRIGHT_OS, v).apply();
+    }
+
+    static float solidBrightness(Context c) {
+        return clampF(sp(c).getFloat(SOLID_BRIGHT, SOLID_BRIGHT_DEFAULT), 0f, 1f);
+    }
+
+    static void setSolidBrightnessValue(Context c, float v) {
+        sp(c).edit().putFloat(SOLID_BRIGHT, clampF(v, 0f, 1f)).apply();
+    }
+
+    /** Window brightness of the solid cover when it has its own setting. */
+    static float solidWindowBrightness(Context c) {
+        if (solidBrightnessOs(c)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        return solidBrightness(c);
     }
 
     static float blackoutH(Context c) { return wrapHue(sp(c).getFloat(BLACKOUT_H, BLACKOUT_H_DEFAULT)); }

@@ -106,44 +106,6 @@ public class StripePatternTest {
         }
     }
 
-    @Test public void pivotCompensationLeavesTheFieldUnchangedWhenAngleIsFixed() {
-        int w = 4;
-        float ang = ANG45, off = 1.3f;
-        float p1x = 20, p1y = 30, p2x = 55, p2y = 12;
-        float off2 = off + StripePattern.pivotCompDelta(p1x, p1y, p2x, p2y, ang);
-        Bitmap a = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888);
-        Bitmap b = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888);
-        StripePattern.render(a, w, w, p1x, p1y, ang, off);
-        StripePattern.render(b, w, w, p2x, p2y, ang, off2);
-        assertSamePixels(a, b);
-    }
-
-    @Test public void compensationKeepsThePivotPixelStableAcrossRotation() {
-        // Integrate a short motion: angle changes and the pivot wanders.
-        // The colour at the *current* pivot must follow only the flow offset.
-        int width = 6;
-        float speed = 5f;
-        float[] p = new float[2], prev = new float[2];
-        float comp = 0f;
-        boolean have = false;
-        for (int i = 0; i <= 120; i++) {
-            float t = i / 60f;
-            float ang = ANG45 + (float) Math.toRadians(20) * t;
-            PivotWander.position(t, 200, 200, 11L, p);
-            if (!have) {
-                prev[0] = p[0]; prev[1] = p[1];
-                have = true;
-            } else {
-                comp += StripePattern.pivotCompDelta(prev[0], prev[1], p[0], p[1], ang);
-                prev[0] = p[0]; prev[1] = p[1];
-            }
-            float off = speed * t + comp;
-            int atPivot = StripePattern.color(p[0], p[1], p[0], p[1], ang, off, width, width);
-            int fromFlow = StripePattern.colorFromPhase(off, width, width);
-            assertEquals("t=" + t, fromFlow, atPivot);
-        }
-    }
-
     @Test public void tileMatchesOneDimensionalBands() {
         for (int w = 1; w <= 16; w++) {
             Bitmap tile = StripePattern.tile(w, w);
@@ -175,16 +137,6 @@ public class StripePatternTest {
         assertEquals(
                 StripePattern.color(11, 2, 0, 0, ANG0, 0.4f, a, b),
                 StripePattern.color(11, 2, 0, 0, ANG0, 0.4f + StripePattern.period(a, b), a, b));
-    }
-
-    @Test public void flowOffsetWrapsAndRespectsDirection() {
-        assertEquals(0f, StripePattern.flowOffset(0L, 3f, -1, 1, 1), 0f);
-        assertEquals(1f, StripePattern.flowOffset(1_000_000_000L, 3f, -1, 1, 1), 1e-5f);
-        long sixth = 1_000_000_000L / 6;
-        float a = StripePattern.flowOffset(sixth, 3f, 1, 1, 1);
-        float b = StripePattern.flowOffset(sixth, 3f, -1, 1, 1);
-        assertEquals(0.5f, a, 1e-5f);
-        assertEquals(1.5f, b, 1e-5f);
     }
 
     private static void assertSamePixels(Bitmap a, Bitmap b) {

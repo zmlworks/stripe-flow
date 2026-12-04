@@ -55,7 +55,9 @@ public final class SettingsActivity extends Activity {
     private LinearLayout aaPanel, edgeBlurPanel, cornerScaleRow, cornerForceRow, cutoutWidthRow;
     private TextView osCornerHint, osCornerWarn;
 
-    private CheckBox solidColor, solidUseBright;
+    private CheckBox solidColor, solidSetBright, solidBrightOs;
+    private TextView solidBrightValue;
+    private SeekBar solidBrightBar;
     private LinearLayout solidPanel;
     private View solidSwatch;
     private SeekBar solidHBar, solidSBar, solidVBar, solidRBar, solidGBar, solidBBar;
@@ -367,8 +369,8 @@ public final class SettingsActivity extends Activity {
             refreshMotion();
         });
 
+        divider(col);
         rotate = check(R.string.rotate, Prefs.rotate(this));
-        rotate.setPadding(0, Ui.dp(this, 12), 0, 0);
         col.addView(rotate, lp());
         rotatePanel = new LinearLayout(this);
         rotatePanel.setOrientation(LinearLayout.VERTICAL);
@@ -410,6 +412,7 @@ public final class SettingsActivity extends Activity {
             refreshMotion();
         });
 
+        divider(col);
         heading(col, R.string.axis);
         TextView axisHint = text(getString(R.string.axis_hint), 12, Ui.DIM);
         noEllipsize(axisHint);
@@ -504,20 +507,23 @@ public final class SettingsActivity extends Activity {
             refreshEffects();
         });
 
+        col.addView(edgeBlurPanel, lp());
+        edgeBlur.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setEdgeBlur(this, on);
+            refreshEffects();
+        });
+
+        // The camera hole fade works on its own, so it stays visible with the edge blur off.
         edgeCutout = check(R.string.edge_cutout, Prefs.edgeCutout(this));
-        edgeBlurPanel.addView(edgeCutout, lp());
+        edgeCutout.setPadding(0, Ui.dp(this, 8), 0, 0);
+        col.addView(edgeCutout, lp());
         cutoutWidthRow = labeledSpinnerView(R.string.edge_cutout_width,
                 intChoices(BLUR_PX, Prefs.edgeCutoutWidth(this)),
                 Prefs.edgeCutoutWidth(this), " px",
                 v -> Prefs.setEdgeCutoutWidth(this, Math.round(v)));
-        edgeBlurPanel.addView(cutoutWidthRow, lp());
+        col.addView(cutoutWidthRow, lp());
         edgeCutout.setOnCheckedChangeListener((v, on) -> {
             Prefs.setEdgeCutout(this, on);
-            refreshEffects();
-        });
-        col.addView(edgeBlurPanel, lp());
-        edgeBlur.setOnCheckedChangeListener((v, on) -> {
-            Prefs.setEdgeBlur(this, on);
             refreshEffects();
         });
         return col;
@@ -592,13 +598,36 @@ public final class SettingsActivity extends Activity {
         solidGBar.setOnSeekBarChangeListener(rgbSeek);
         solidBBar.setOnSeekBarChangeListener(rgbSeek);
 
-        solidUseBright = check(R.string.solid_use_brightness, Prefs.solidUseBrightness(this));
-        solidUseBright.setOnCheckedChangeListener((v, on) -> Prefs.setSolidUseBrightness(this, on));
-        solidPanel.addView(solidUseBright, lp());
-        TextView useHint = text(getString(R.string.solid_use_brightness_hint), 12, Ui.DIM);
-        noEllipsize(useHint);
-        useHint.setPadding(0, Ui.dp(this, 4), 0, 0);
-        solidPanel.addView(useHint, lp());
+        divider(solidPanel);
+        solidSetBright = check(R.string.solid_set_brightness, Prefs.solidSetBrightness(this));
+        solidPanel.addView(solidSetBright, lp());
+        TextView brightHint = text(getString(R.string.solid_set_brightness_hint), 12, Ui.DIM);
+        brightHint.setPadding(0, Ui.dp(this, 4), 0, 0);
+        solidPanel.addView(brightHint, lp());
+        solidBrightOs = check(R.string.solid_brightness_os, Prefs.solidBrightnessOs(this));
+        solidPanel.addView(solidBrightOs, lp());
+        int bp = Math.round(Prefs.solidBrightness(this) * Scales.STEPS);
+        solidBrightValue = text("", 14, Ui.DIM);
+        solidBrightValue.setPadding(0, Ui.dp(this, 8), 0, 0);
+        solidPanel.addView(solidBrightValue);
+        solidBrightBar = seek(Scales.STEPS, bp);
+        solidPanel.addView(solidBrightBar, lp());
+        solidBrightBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                float b = p / (float) Scales.STEPS;
+                if (fromUser) Prefs.setSolidBrightnessValue(SettingsActivity.this, b);
+                solidBrightValue.setText(getString(R.string.brightness_value, Math.round(b * 100f)));
+            }
+        });
+        solidBrightValue.setText(getString(R.string.brightness_value, Math.round(bp * 100f / Scales.STEPS)));
+        solidSetBright.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setSolidSetBrightness(this, on);
+            refreshSolidBright();
+        });
+        solidBrightOs.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setSolidBrightnessOs(this, on);
+            refreshSolidBright();
+        });
 
         col.addView(solidPanel, lp());
         solidColor.setOnCheckedChangeListener((v, on) -> {
@@ -664,11 +693,11 @@ public final class SettingsActivity extends Activity {
         aaPanel.setVisibility(antiAlias.isChecked() ? View.VISIBLE : View.GONE);
         boolean blur = edgeBlur.isChecked();
         edgeBlurPanel.setVisibility(blur ? View.VISIBLE : View.GONE);
+        cutoutWidthRow.setVisibility(edgeCutout.isChecked() ? View.VISIBLE : View.GONE);
         if (!blur) return;
         boolean force = edgeForce.isChecked();
         cornerScaleRow.setVisibility(force ? View.GONE : View.VISIBLE);
         cornerForceRow.setVisibility(force ? View.VISIBLE : View.GONE);
-        cutoutWidthRow.setVisibility(edgeCutout.isChecked() ? View.VISIBLE : View.GONE);
         refreshOsCorner();
     }
 
@@ -696,6 +725,17 @@ public final class SettingsActivity extends Activity {
     private void refreshSolid() {
         solidPanel.setVisibility(solidColor.isChecked() ? View.VISIBLE : View.GONE);
         if (solidColor.isChecked()) refreshSolidColor(false);
+        refreshSolidBright();
+    }
+
+    /** The own-brightness options stay visible, greyed out while they do not apply. */
+    private void refreshSolidBright() {
+        boolean own = solidSetBright.isChecked();
+        solidBrightOs.setEnabled(own);
+        boolean value = own && !solidBrightOs.isChecked();
+        solidBrightBar.setEnabled(value);
+        solidBrightValue.setEnabled(value);
+        solidBrightValue.setAlpha(value ? 1f : 0.5f);
     }
 
     private void refreshSolidColor(boolean fromUser) {
@@ -829,6 +869,17 @@ public final class SettingsActivity extends Activity {
         TextView t = text(getString(res), 14, Ui.HI);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
         col.addView(t);
+    }
+
+    /** A thin line between groups of settings. */
+    private void divider(LinearLayout col) {
+        View line = new View(this);
+        line.setBackgroundColor(Ui.GRID);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1)));
+        p.topMargin = Ui.dp(this, 12);
+        p.bottomMargin = Ui.dp(this, 4);
+        col.addView(line, p);
     }
 
     private SeekBar seek(int max, int progress) {

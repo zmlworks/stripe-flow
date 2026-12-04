@@ -15,10 +15,15 @@ import android.view.View;
 import android.view.WindowInsets;
 
 /**
- * Full-screen stripe field. A 1-D repeating tile is drawn with a BitmapShader
- * whose local matrix encodes the current angle, pivot and flow offset.
+ * Full-screen stripe field, drawn like the Windows StripeWander: one small
+ * tile of the stripes is repeated by a BitmapShader, and each frame only sets
+ * the shader matrix (rotation about the pivot plus the flow offset).
  * One shader texel is one device pixel along the normal. When anti-aliasing
  * is on, the tile stores a 1 px prefiltered ramp and is sampled bilinearly.
+ * The motion is one state integrated frame by frame in double precision:
+ * flow position, angle, and the pivot compensation that keeps the picture
+ * still while the pivot moves. Manual and random speeds go through the same
+ * path, so switching or slowing never re-projects the pattern.
  * An optional edge fade draws only the edge bands and corners.
  */
 public final class StripeView extends View implements Choreographer.FrameCallback {
@@ -26,7 +31,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private final Matrix matrix = new Matrix();
     private final float[] mat = new float[9];
     private final float[] pivot = new float[2];
-    private final float[] prevPivot = new float[2];
     private Bitmap tile;
     private BitmapShader shader;
     private int widthA = 1, widthB = 1;
@@ -39,8 +43,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private boolean speedWobble;
     private boolean rotWobble;
     private int colorScheme = StripePattern.SCHEME_BW;
-    private float autoFlowMax;
-    private float autoRotMax;
     private float speedShapeK = Prefs.SHAPE_DEFAULT;
     private float rotShapeK = Prefs.SHAPE_DEFAULT;
     private float axisShapeK = Prefs.SHAPE_DEFAULT;
@@ -75,15 +77,11 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private long wanderSeed = 1L;
     private long startNanos;
     private boolean running;
-    private boolean havePivot;
-    private float pivotComp;
     private float offset;
     private float angle = StripePattern.BASE_ANGLE_RAD;
-    private float autoT;
-    private float autoFlowOff;
-    private float autoAng = StripePattern.BASE_ANGLE_RAD;
-    private boolean autoInited;
-    private static final float AUTO_DT = 1f / 60f;
+    private long lastNanos;
+    private double flowPos, theta = StripePattern.BASE_ANGLE_RAD, comp, pivX, pivY;
+    private boolean havePivot;
 
     public StripeView(Context c) {
         super(c);
@@ -182,8 +180,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.wander = wander || auto;
         this.speedWobble = auto;
         this.rotWobble = auto;
-        this.autoFlowMax = this.speed;
-        this.autoRotMax = this.rotDegPerSec;
         if (tile != null) tile.recycle();
         tile = StripePattern.tile(this.widthA, this.widthB, this.antiAlias,
                 this.aaEdgePx, this.aaWhitePriority);
@@ -197,10 +193,8 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         paint.setShader(shader);
         paint.setFilterBitmap(this.antiAlias);
         paint.setAntiAlias(false);
-        havePivot = false;
-        pivotComp = 0f;
         lastHue = Float.NaN;
-        resetAutoMotion();
+        resetMotion();
         lastFadeHue = Float.NaN;
         applyHueAt(0f);
         if (colorScheme != StripePattern.SCHEME_COLOR) syncEdgeFadeColor(0f, true);
@@ -222,44 +216,43 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
 
     /**
      * Advance the animation to {@code elapsedNanos} after start. Used by the
-     * frame callback and by tests that want the integrated motion.
+     * frame callback and by tests that want the integrated motion. Each call
+     * integrates the speeds over the time since the previous call (mid-point),
+     * so a varying speed never jumps; time going backwards starts over.
      */
     void setElapsedNanos(long elapsedNanos) {
-        float t = elapsedNanos / 1_000_000_000f;
-        if (t < 0f) t = 0f;
+        if (elapsedNanos < lastNanos) resetMotion();
+        double dt = (elapsedNanos - lastNanos) / 1e9;
+        float mid = (float) ((elapsedNanos + lastNanos) / 2e9);
+        float t = (float) (elapsedNanos / 1e9);
+        lastNanos = elapsedNanos;
+        double v = speedWobble
+                ? SmoothDrift.flowSpeed(mid, wanderSeed, speed, speedShapeK, 1f)
+                : direction * speed;
+        double w = rotWobble
+                ? SmoothDrift.rotSpeed(mid, wanderSeed, rotDegPerSec, rotShapeK, 1f)
+                : rotate ? rotDir * rotDegPerSec : 0;
+        flowPos += v * dt;
+        theta += Math.toRadians(w) * dt;
         int vw = Math.max(1, getWidth()), vh = Math.max(1, getHeight());
-        if (speedWobble || rotWobble) advanceAuto(t);
-        float flowOff = speedWobble ? autoFlowOff : (direction >= 0 ? 1f : -1f) * speed * t;
-        float ang;
-        if (rotWobble) {
-            ang = autoAng;
-        } else {
-            ang = StripePattern.BASE_ANGLE_RAD;
-            if (rotate) {
-                ang += rotDir * (float) Math.toRadians(rotDegPerSec) * t;
-            }
-        }
         if (wander) {
             PivotWander.position(t, vw, vh, wanderSeed, pivot, axisShapeK);
         } else {
             pivot[0] = vw / 2f;
             pivot[1] = vh / 2f;
         }
-        if (!havePivot) {
-            prevPivot[0] = pivot[0];
-            prevPivot[1] = pivot[1];
-            havePivot = true;
-        } else {
-            pivotComp += StripePattern.pivotCompDelta(
-                    prevPivot[0], prevPivot[1], pivot[0], pivot[1], ang);
-            prevPivot[0] = pivot[0];
-            prevPivot[1] = pivot[1];
-        }
-        float off = StripePattern.wrap(flowOff + pivotComp, StripePattern.period(widthA, widthB));
-        this.angle = ang;
-        this.offset = off;
+        // The pivot moves, the picture does not.
+        if (havePivot) comp += Math.cos(theta) * (pivot[0] - pivX) + Math.sin(theta) * (pivot[1] - pivY);
+        pivX = pivot[0];
+        pivY = pivot[1];
+        havePivot = true;
+        double p = StripePattern.period(widthA, widthB);
+        double s = (flowPos + comp) % p;
+        if (s < 0) s += p;
+        this.angle = (float) theta;
+        this.offset = (float) s;
         applyHueAt(t);
-        applyMatrix(ang, pivot[0], pivot[1], off);
+        applyMatrix(theta, pivX, pivY, s);
         invalidate();
     }
 
@@ -281,10 +274,8 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.speedShapeK = Prefs.clampF(speedK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
         this.rotShapeK = Prefs.clampF(rotK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
         this.axisShapeK = Prefs.clampF(axisK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
-        this.autoFlowMax = this.speed;
-        this.autoRotMax = this.rotDegPerSec;
         if (rotOn) this.rotate = true;
-        resetAutoMotion();
+        resetMotion();
     }
 
     void setHueWobble(float deg) {
@@ -367,31 +358,12 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     }
 
 
-    private void resetAutoMotion() {
-        autoT = 0f;
-        autoFlowOff = 0f;
-        autoAng = StripePattern.BASE_ANGLE_RAD;
-        autoInited = true;
-    }
-
-    /** Mid-point Euler from the last time up to {@code t}, in 1/60 s steps. */
-    private void advanceAuto(float t) {
-        if (!autoInited || t < autoT) resetAutoMotion();
-        while (t - autoT > AUTO_DT) stepAuto(AUTO_DT);
-        float rem = t - autoT;
-        if (rem > 0f) stepAuto(rem);
-    }
-
-    private void stepAuto(float dt) {
-        float mid = autoT + 0.5f * dt;
-        if (speedWobble) {
-            autoFlowOff += SmoothDrift.flowSpeed(mid, wanderSeed, autoFlowMax, speedShapeK, 1f) * dt;
-        }
-        if (rotWobble) {
-            autoAng += (float) Math.toRadians(
-                    SmoothDrift.rotSpeed(mid, wanderSeed, autoRotMax, rotShapeK, 1f)) * dt;
-        }
-        autoT += dt;
+    private void resetMotion() {
+        lastNanos = 0L;
+        flowPos = 0;
+        comp = 0;
+        theta = StripePattern.BASE_ANGLE_RAD;
+        havePivot = false;
     }
 
     private void applyPose(float angleRad, float px, float py, float offsetPx) {
@@ -406,11 +378,11 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         invalidate();
     }
 
-    private void applyMatrix(float angleRad, float px, float py, float offsetPx) {
-        float c = (float) Math.cos(angleRad), s = (float) Math.sin(angleRad);
-        // sx = c*(x-px) + s*(y-py) + offset
-        mat[0] = c;  mat[1] = s;  mat[2] = offsetPx - c * px - s * py;
-        mat[3] = -s; mat[4] = c;  mat[5] = s * px - c * py;
+    private void applyMatrix(double angleRad, double px, double py, double offsetPx) {
+        double c = Math.cos(angleRad), s = Math.sin(angleRad);
+        // sx = c*(x-px) + s*(y-py) + offset, worked out in double
+        mat[0] = (float) c;  mat[1] = (float) s;  mat[2] = (float) (offsetPx - c * px - s * py);
+        mat[3] = (float) -s; mat[4] = (float) c;  mat[5] = (float) (s * px - c * py);
         mat[6] = 0f; mat[7] = 0f; mat[8] = 1f;
         matrix.setValues(mat);
         if (shader != null) shader.setLocalMatrix(matrix);
@@ -547,9 +519,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         running = run;
         if (run) {
             startNanos = System.nanoTime();
-            havePivot = false;
-            pivotComp = 0f;
-            resetAutoMotion();
+            resetMotion();
             if (liveFrames()) Choreographer.getInstance().postFrameCallback(this);
         } else {
             Choreographer.getInstance().removeFrameCallback(this);

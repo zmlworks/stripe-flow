@@ -27,7 +27,7 @@ public final class StripeActivity extends Activity {
     private StripeView view;
     private boolean blackout;
     private boolean solidColor;
-    private boolean solidUseBrightness;
+    private boolean solidOwnBrightness;
     private boolean useAmbient;
     private float ambientMult;
     private float ambientLuxSmoothed = Float.NaN;
@@ -36,7 +36,7 @@ public final class StripeActivity extends Activity {
     private long lastLightMs;
     private final SensorEventListener lightListener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent e) {
-            if ((blackout && !solidUseBrightness) || e == null || e.values == null || e.values.length == 0) return;
+            if ((blackout && solidOwnBrightness) || e == null || e.values == null || e.values.length == 0) return;
             long now = SystemClock.elapsedRealtime();
             if (lastLightMs != 0L && now - lastLightMs < AmbientBrightness.SAMPLE_INTERVAL_MS) return;
             lastLightMs = now;
@@ -58,7 +58,7 @@ public final class StripeActivity extends Activity {
         }
         w.setAttributes(lp);
         solidColor = Prefs.solidColor(this);
-        solidUseBrightness = Prefs.solidUseBrightness(this);
+        solidOwnBrightness = Prefs.solidSetBrightness(this);
         useAmbient = Prefs.setBrightness(this) && Prefs.ambientBrightness(this) && LightSensors.available(this);
         ambientMult = Prefs.ambientMult(this);
         view = new StripeView(this);
@@ -114,8 +114,8 @@ public final class StripeActivity extends Activity {
 
     /**
      * In the solid-color cover, drop FLAG_KEEP_SCREEN_ON so the phone's
-     * normal timeout and lock apply. Brightness is left at the OS value
-     * unless "use brightness tab settings" is on.
+     * normal timeout and lock apply. Brightness stays as on the stripes
+     * unless the solid tab sets its own (a value, or the OS brightness).
      */
     private void applyStripeWindowFlags() {
         Window w = getWindow();
@@ -133,7 +133,7 @@ public final class StripeActivity extends Activity {
     }
 
     private float currentWindowBrightness() {
-        if (blackout && !solidUseBrightness) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (blackout && solidOwnBrightness) return Prefs.solidWindowBrightness(this);
         return stripeBrightness();
     }
 
@@ -148,7 +148,7 @@ public final class StripeActivity extends Activity {
 
     private boolean needsLight() {
         if (!useAmbient) return false;
-        if (blackout && !solidUseBrightness) return false;
+        if (blackout && solidOwnBrightness) return false;
         return true;
     }
 

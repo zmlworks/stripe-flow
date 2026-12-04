@@ -111,18 +111,13 @@ public class StripeActivityTest {
                 settings.getRequestedOrientation());
     }
 
-    @Test public void windowUsesCustomBrightnessUntilBlackout() {
+    @Test public void windowUsesCustomBrightnessOnlyWhenSet() {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
         Prefs.setSetBrightness(app, true);
         Prefs.setBrightnessValue(app, 0.25f);
-        Prefs.setSolidColor(app, true);
         ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
-        StripeActivity a = c.get();
-        assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
-        a.dispatchTouchEvent(down(1f, 1f));
-        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
-                a.getWindow().getAttributes().screenBrightness, 0f);
+        assertEquals(0.25f, c.get().getWindow().getAttributes().screenBrightness, 0.0001f);
         c.pause().destroy();
 
         Prefs.setSetBrightness(app, false);
@@ -192,20 +187,39 @@ public class StripeActivityTest {
         }
         throw new AssertionError("StripeView not found in " + inner);
     }
-    @Test public void solidUseBrightnessKeepsWindowBrightness() {
+    /** Off: the solid cover keeps the stripe brightness. */
+    @Test public void solidCoverKeepsStripeBrightnessByDefault() {
+        assertEquals(0.25f, solidBrightnessAfterTap(false, false, 0.7f), 0.0001f);
+    }
+
+    /** On: the solid cover uses its own value. */
+    @Test public void solidCoverUsesItsOwnBrightness() {
+        assertEquals(0.7f, solidBrightnessAfterTap(true, false, 0.7f), 0.0001f);
+    }
+
+    /** On with the OS option: the solid cover hands brightness back to the OS. */
+    @Test public void solidCoverCanLeaveBrightnessToTheOs() {
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE,
+                solidBrightnessAfterTap(true, true, 0.7f), 0f);
+    }
+
+    private static float solidBrightnessAfterTap(boolean own, boolean os, float value) {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
         Prefs.setSetBrightness(app, true);
         Prefs.setBrightnessValue(app, 0.25f);
         Prefs.setSolidColor(app, true);
-        Prefs.setSolidUseBrightness(app, true);
+        Prefs.setSolidSetBrightness(app, own);
+        Prefs.setSolidBrightnessOs(app, os);
+        Prefs.setSolidBrightnessValue(app, value);
         ActivityController<StripeActivity> c = Robolectric.buildActivity(StripeActivity.class).setup();
         StripeActivity a = c.get();
         assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
         a.dispatchTouchEvent(down(1f, 1f));
         assertTrue(a.blackout());
-        assertEquals(0.25f, a.getWindow().getAttributes().screenBrightness, 0.0001f);
+        float b = a.getWindow().getAttributes().screenBrightness;
         c.pause().destroy();
+        return b;
     }
 }
 

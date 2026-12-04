@@ -105,7 +105,7 @@ public class ScreenshotsTest {
         android.content.Context app = RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
         Prefs.setAntiAlias(app, true);
-        Prefs.setEdgeBlur(app, true);
+        Prefs.setEdgeBlur(app, false);
         Prefs.setEdgeBlurWidth(app, 64);
         Prefs.setEdgeForceCorner(app, false);
         Prefs.setEdgeCutout(app, true);
@@ -125,6 +125,8 @@ public class ScreenshotsTest {
         Prefs.setBlackoutH(app, 210f);
         Prefs.setBlackoutS(app, 1f);
         Prefs.setBlackoutV(app, 1f);
+        Prefs.setSolidSetBrightness(app, true);
+        Prefs.setSolidBrightnessValue(app, 0.3f);
         SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         a.showTab(Prefs.TAB_SOLID);
         Bitmap bmp = drawActivity(a);

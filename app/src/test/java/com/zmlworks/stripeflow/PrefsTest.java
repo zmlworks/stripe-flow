@@ -61,7 +61,10 @@ public class PrefsTest {
         assertFalse(Prefs.edgeBlur(c));
         assertEquals(64, Prefs.edgeBlurWidth(c));
         assertFalse(Prefs.solidColor(c));
-        assertFalse(Prefs.solidUseBrightness(c));
+        assertFalse(Prefs.solidSetBrightness(c));
+        assertFalse(Prefs.solidBrightnessOs(c));
+        assertEquals(0.5f, Prefs.solidBrightness(c), 0f);
+        assertEquals(0.5f, Prefs.solidWindowBrightness(c), 0f);
         assertFalse(Prefs.colorSpecified(c));
         assertFalse(Prefs.startHueSet(c));
         assertEquals(0f, Prefs.startHue(c), 0f);
@@ -108,7 +111,9 @@ public class PrefsTest {
         Prefs.setEdgeBlur(c, true);
         Prefs.setEdgeBlurWidth(c, 48);
         Prefs.setSolidColor(c, true);
-        Prefs.setSolidUseBrightness(c, true);
+        Prefs.setSolidSetBrightness(c, true);
+        Prefs.setSolidBrightnessOs(c, true);
+        Prefs.setSolidBrightnessValue(c, 0.2f);
         Prefs.setColorSpecified(c, true);
         Prefs.setStartHueSet(c, true);
         Prefs.setStartHue(c, 45f);
@@ -152,7 +157,10 @@ public class PrefsTest {
         assertTrue(Prefs.edgeBlur(c));
         assertEquals(48, Prefs.edgeBlurWidth(c));
         assertTrue(Prefs.solidColor(c));
-        assertTrue(Prefs.solidUseBrightness(c));
+        assertTrue(Prefs.solidSetBrightness(c));
+        assertTrue(Prefs.solidBrightnessOs(c));
+        assertEquals(0.2f, Prefs.solidBrightness(c), 0.0001f);
+        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, Prefs.solidWindowBrightness(c), 0f);
         assertTrue(Prefs.colorSpecified(c));
         assertTrue(Prefs.startHueSet(c));
         assertEquals(45f, Prefs.startHue(c), 0f);

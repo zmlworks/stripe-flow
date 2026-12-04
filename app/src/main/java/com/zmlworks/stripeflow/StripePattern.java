@@ -49,12 +49,6 @@ final class StripePattern {
         return w;
     }
 
-    /** Flow offset after {@code elapsedNanos}, wrapped to [0, period). */
-    static float flowOffset(long elapsedNanos, float speedPxPerSec, int direction, int widthA, int widthB) {
-        float raw = (elapsedNanos / 1_000_000_000f) * speedPxPerSec * (direction >= 0 ? 1f : -1f);
-        return wrap(raw, period(widthA, widthB));
-    }
-
     static float phase(float x, float y, float px, float py, float angleRad, float offset) {
         double c = Math.cos(angleRad), s = Math.sin(angleRad);
         return (float) ((x - px) * c + (y - py) * s + offset);
@@ -231,15 +225,6 @@ final class StripePattern {
         int g = Math.round(g0 + t * (g1 - g0));
         int b = Math.round(b0 + t * (b1 - b0));
         return (a << 24) | (r << 16) | (g << 8) | b;
-    }
-
-    /**
-     * How much to add to the flow offset when the pivot moves, so the field
-     * does not translate (only later rotation is around the new pivot).
-     */
-    static float pivotCompDelta(float oldPx, float oldPy, float newPx, float newPy, float angleRad) {
-        double c = Math.cos(angleRad), s = Math.sin(angleRad);
-        return (float) ((newPx - oldPx) * c + (newPy - oldPy) * s);
     }
 
     /**
