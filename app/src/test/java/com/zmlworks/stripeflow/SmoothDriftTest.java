@@ -31,7 +31,7 @@ public class SmoothDriftTest {
         }
         float eps = 1e-3f;
         float slope = SmoothDrift.shape(eps) / eps;
-        assertEquals(SmoothDrift.shapeSlopeAtZero(), slope, 0.01f);
+        assertEquals(shapeSlopeAtZero(), slope, 0.01f);
         assertTrue("slope at 0 should be finite and > 1, was " + slope,
                 slope > 2f && slope < 4f);
     }
@@ -63,9 +63,9 @@ public class SmoothDriftTest {
     }
 
     @Test public void ratesOfChangeStayWithinTheShapedSineSumBound() {
-        float flowBound = SmoothDrift.shapeSlopeAtZero()
+        float flowBound = shapeSlopeAtZero()
                 * maxAbsDeriv(SmoothDrift.FLOW_MAX, SmoothDrift.FLOW_T, SmoothDrift.FLOW_A);
-        float rotBound = SmoothDrift.shapeSlopeAtZero()
+        float rotBound = shapeSlopeAtZero()
                 * maxAbsDeriv(SmoothDrift.ROT_MAX, SmoothDrift.ROT_T, SmoothDrift.ROT_A);
         float dt = 1f / 60f;
         float flowStep = 0f, rotStep = 0f;
@@ -122,21 +122,20 @@ public class SmoothDriftTest {
         assertTrue("rot after should be clearly thinner", afterRot < 0.5f * beforeRot);
     }
 
-    @Test public void customMaxAndSlowerPeriodStayInsideTheChosenRange() {
+    @Test public void customMaxStaysInsideTheChosenRange() {
         long seed = 7L;
-        float flowMax = 40f, rotMax = 10f, k = SmoothDrift.SHAPE_K, period = 2f;
+        float flowMax = 40f, rotMax = 10f, k = SmoothDrift.SHAPE_K;
         for (int i = 0; i <= 4000; i++) {
             float t = i * 0.25f;
-            float f = SmoothDrift.flowSpeed(t, seed, flowMax, k, period);
-            float r = SmoothDrift.rotSpeed(t, seed, rotMax, k, period);
+            float f = SmoothDrift.flowSpeed(t, seed, flowMax, k);
+            float r = SmoothDrift.rotSpeed(t, seed, rotMax, k);
             assertTrue(f >= -flowMax - 1e-4f && f <= flowMax + 1e-4f);
             assertTrue(r >= -rotMax - 1e-4f && r <= rotMax + 1e-4f);
         }
-        // period 2× means the value at t equals the default-period value at t/2.
-        for (int i = 0; i <= 200; i++) {
-            float t = i * 1f;
-            assertEquals(SmoothDrift.flowSpeed(t / 2f, seed),
-                    SmoothDrift.flowSpeed(t, seed, SmoothDrift.FLOW_MAX, SmoothDrift.SHAPE_K, 2f), 1e-5f);
-        }
+    }
+
+    /** Slope of the shape curve at 0: k / tanh(k). */
+    private static float shapeSlopeAtZero() {
+        return (float) (SmoothDrift.SHAPE_K / Math.tanh(SmoothDrift.SHAPE_K));
     }
 }

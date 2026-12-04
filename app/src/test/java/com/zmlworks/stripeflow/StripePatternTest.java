@@ -162,7 +162,6 @@ public class StripePatternTest {
             float d = Math.abs(StripePattern.wrapHue(hsv[0]) - StripePattern.wrapHue(hsvC[0]));
             d = Math.min(d, 360f - d);
             assertEquals("h=" + h, 180f, d, 0.5f);
-            assertEquals(StripePattern.wrapHue(h + 180f), StripePattern.complementHue(h), 0.001f);
         }
     }
 

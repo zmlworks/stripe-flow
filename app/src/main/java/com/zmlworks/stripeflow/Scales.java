@@ -1,20 +1,30 @@
 package com.zmlworks.stripeflow;
 
 /**
- * Non-linear slider maps so the low end of wide ranges stays usable.
- * Flow speed uses a square curve (0..300 px/s). Rotation speed uses a cube
- * (0..90 °/s). Hue rate uses a cube (0..36 °/s) so the slow end stays usable
- * and 0 is included.
+ * Slider maps between a 0..STEPS progress and a setting. Speed uses a square
+ * curve (0..300 px/s), rotation and hue rate a cube (0..90 °/s, 0..36 °/s), so
+ * the slow end stays usable and 0 is included. Shape and ambient multiplier
+ * are linear.
  */
 final class Scales {
     private Scales() {}
 
     static final int STEPS = 1000;
 
+    private static float unit(int progress) {
+        return Prefs.clampF(progress / (float) STEPS, 0f, 1f);
+    }
+
+    private static float linear(int progress, float lo, float hi) {
+        return lo + unit(progress) * (hi - lo);
+    }
+
+    private static int linearProgress(float v, float lo, float hi) {
+        return Math.round(STEPS * (Prefs.clampF(v, lo, hi) - lo) / (hi - lo));
+    }
+
     static int speedFromProgress(int progress) {
-        float t = progress / (float) STEPS;
-        if (t < 0f) t = 0f;
-        if (t > 1f) t = 1f;
+        float t = unit(progress);
         return Math.round(Prefs.SPEED_MAX * t * t);
     }
 
@@ -24,9 +34,7 @@ final class Scales {
     }
 
     static float rotFromProgress(int progress) {
-        float t = progress / (float) STEPS;
-        if (t < 0f) t = 0f;
-        if (t > 1f) t = 1f;
+        float t = unit(progress);
         return Prefs.ROT_MAX * t * t * t;
     }
 
@@ -35,50 +43,8 @@ final class Scales {
         return Math.round(STEPS * (float) Math.cbrt(degPerSec / Prefs.ROT_MAX));
     }
 
-    static float unit(int progress) {
-        float t = progress / (float) STEPS;
-        if (t < 0f) t = 0f;
-        if (t > 1f) t = 1f;
-        return t;
-    }
-
-    static float shapeFromProgress(int progress) {
-        return Prefs.SHAPE_MIN + unit(progress) * (Prefs.SHAPE_MAX - Prefs.SHAPE_MIN);
-    }
-
-    static int progressFromShape(float k) {
-        k = Prefs.clampF(k, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
-        float t = (k - Prefs.SHAPE_MIN) / (Prefs.SHAPE_MAX - Prefs.SHAPE_MIN);
-        return Math.round(STEPS * t);
-    }
-
-    static float ambientMultFromProgress(int progress) {
-        return AmbientBrightness.MULT_MIN + unit(progress)
-                * (AmbientBrightness.MULT_MAX - AmbientBrightness.MULT_MIN);
-    }
-
-    static int progressFromAmbientMult(float v) {
-        v = Prefs.clampF(v, AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX);
-        float t = (v - AmbientBrightness.MULT_MIN)
-                / (AmbientBrightness.MULT_MAX - AmbientBrightness.MULT_MIN);
-        return Math.round(STEPS * t);
-    }
-
-    static float cornerScaleFromProgress(int progress) {
-        return Prefs.EDGE_CORNER_MIN + unit(progress)
-                * (Prefs.EDGE_CORNER_MAX - Prefs.EDGE_CORNER_MIN);
-    }
-
-    static int progressFromCornerScale(float v) {
-        v = Prefs.clampF(v, Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX);
-        float t = (v - Prefs.EDGE_CORNER_MIN) / (Prefs.EDGE_CORNER_MAX - Prefs.EDGE_CORNER_MIN);
-        return Math.round(STEPS * t);
-    }
-
     static float hueRateFromProgress(int progress) {
-        float t = progress / (float) STEPS;
-        if (t < 0f) t = 0f;
-        if (t > 1f) t = 1f;
+        float t = unit(progress);
         return Prefs.HUE_RATE_MAX * t * t * t;
     }
 
@@ -87,16 +53,19 @@ final class Scales {
         return Math.round(STEPS * (float) Math.cbrt(degPerSec / Prefs.HUE_RATE_MAX));
     }
 
-    static float aaEdgeFromProgress(int progress) {
-        float t = progress / (float) STEPS;
-        if (t < 0f) t = 0f;
-        if (t > 1f) t = 1f;
-        return Prefs.AA_EDGE_MIN + t * (Prefs.AA_EDGE_MAX - Prefs.AA_EDGE_MIN);
+    static float shapeFromProgress(int progress) {
+        return linear(progress, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
     }
 
-    static int progressFromAaEdge(float edgePx) {
-        edgePx = Prefs.clampF(edgePx, Prefs.AA_EDGE_MIN, Prefs.AA_EDGE_MAX);
-        float t = (edgePx - Prefs.AA_EDGE_MIN) / (Prefs.AA_EDGE_MAX - Prefs.AA_EDGE_MIN);
-        return Math.round(STEPS * t);
+    static int progressFromShape(float k) {
+        return linearProgress(k, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
+    }
+
+    static float ambientMultFromProgress(int progress) {
+        return linear(progress, AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX);
+    }
+
+    static int progressFromAmbientMult(float v) {
+        return linearProgress(v, AmbientBrightness.MULT_MIN, AmbientBrightness.MULT_MAX);
     }
 }

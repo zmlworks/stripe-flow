@@ -148,22 +148,22 @@ public class EdgeFadeTest {
     @Test public void unionKeepsTheEdgeBandBesideATopCutout() {
         int w = 200, h = 200, blur = 16;
         float l = 80f, top = 0f, r = 120f, b = 40f;
-        float far = EdgeFade.unionAlpha(10f, 4f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        float far = EdgeFade.unionAlpha(10f, 4f, w, h, blur, blur, 0, 0, 0, 0, l, top, r, b);
         assertEquals(EdgeFade.alpha(10f, 4f, w, h, blur, 0, 0, 0, 0), far, 1e-5f);
         assertTrue("far top edge should be strong, " + far, far > 0.7f);
-        float beside = EdgeFade.unionAlpha(70f, 4f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        float beside = EdgeFade.unionAlpha(70f, 4f, w, h, blur, blur, 0, 0, 0, 0, l, top, r, b);
         float edge = EdgeFade.alpha(70f, 4f, w, h, blur, 0, 0, 0, 0);
         float cut = EdgeFade.cutoutAlpha(70f, 4f, l, top, r, b, blur);
         assertEquals(Math.max(edge, cut), beside, 1e-5f);
         assertTrue("top band beside the hole must stay, union=" + beside
                 + " edge=" + edge + " cut=" + cut, beside >= edge - 1e-6f && beside > 0.7f);
-        assertEquals(1f, EdgeFade.unionAlpha(100f, 10f, w, h, blur, 0, 0, 0, 0, l, top, r, b), 0f);
+        assertEquals(1f, EdgeFade.unionAlpha(100f, 10f, w, h, blur, blur, 0, 0, 0, 0, l, top, r, b), 0f);
     }
 
     @Test public void unionAlsoKeepsASideEdgeBesideALeftCutout() {
         int w = 200, h = 200, blur = 16;
         float l = 0f, top = 80f, r = 40f, b = 120f;
-        float beside = EdgeFade.unionAlpha(4f, 70f, w, h, blur, 0, 0, 0, 0, l, top, r, b);
+        float beside = EdgeFade.unionAlpha(4f, 70f, w, h, blur, blur, 0, 0, 0, 0, l, top, r, b);
         float edge = EdgeFade.alpha(4f, 70f, w, h, blur, 0, 0, 0, 0);
         assertEquals(Math.max(edge, EdgeFade.cutoutAlpha(4f, 70f, l, top, r, b, blur)), beside, 1e-5f);
         assertTrue("left band beside the hole must stay, " + beside, beside >= edge - 1e-6f && beside > 0.7f);

@@ -40,13 +40,10 @@ public class ScalesTest {
         assertTrue(Scales.rotFromProgress(Scales.STEPS / 5) < 1f);
     }
 
-    @Test public void ambientAndCornerAndShapeRoundTrip() {
+    @Test public void ambientAndShapeRoundTrip() {
         assertEquals(1f, Scales.ambientMultFromProgress(Scales.progressFromAmbientMult(1f)), 0.02f);
         assertEquals(AmbientBrightness.MULT_MIN, Scales.ambientMultFromProgress(0), 1e-5f);
         assertEquals(AmbientBrightness.MULT_MAX, Scales.ambientMultFromProgress(Scales.STEPS), 1e-4f);
-        assertEquals(1f, Scales.cornerScaleFromProgress(Scales.progressFromCornerScale(1f)), 0.02f);
-        assertEquals(Prefs.EDGE_CORNER_MIN, Scales.cornerScaleFromProgress(0), 1e-5f);
-        assertEquals(Prefs.EDGE_CORNER_MAX, Scales.cornerScaleFromProgress(Scales.STEPS), 1e-4f);
         assertEquals(2.5f, Scales.shapeFromProgress(Scales.progressFromShape(2.5f)), 0.02f);
     }
 
@@ -56,13 +53,5 @@ public class ScalesTest {
         float back = Scales.hueRateFromProgress(Scales.progressFromHueRate(Prefs.HUE_RATE_DEFAULT));
         assertEquals(Prefs.HUE_RATE_DEFAULT, back, 0.05f);
         assertTrue(Scales.progressFromHueRate(Prefs.HUE_RATE_DEFAULT) < Scales.STEPS / 2);
-    }
-
-    @Test public void aaEdgeIsLinearAndRoundTrips() {
-        assertEquals(Prefs.AA_EDGE_MIN, Scales.aaEdgeFromProgress(0), 1e-5f);
-        assertEquals(Prefs.AA_EDGE_MAX, Scales.aaEdgeFromProgress(Scales.STEPS), 1e-5f);
-        assertEquals(1f, Scales.aaEdgeFromProgress(Scales.progressFromAaEdge(1f)), 1e-3f);
-        assertEquals(0.3f, Scales.aaEdgeFromProgress(Scales.progressFromAaEdge(0.3f)), 1e-3f);
-        assertEquals(0.1f, Scales.aaEdgeFromProgress(Scales.progressFromAaEdge(0.1f)), 1e-3f);
     }
 }

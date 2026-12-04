@@ -21,6 +21,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 import java.util.Locale;
 
 public final class SettingsActivity extends Activity {
@@ -60,8 +61,9 @@ public final class SettingsActivity extends Activity {
     private SeekBar solidBrightBar;
     private LinearLayout solidPanel;
     private View solidSwatch;
-    private SeekBar solidHBar, solidSBar, solidVBar, solidRBar, solidGBar, solidBBar;
-    private TextView solidHVal, solidSVal, solidVVal, solidRVal, solidGVal, solidBVal;
+    /** H, S, V, R, G, B. */
+    private final SeekBar[] solidBars = new SeekBar[6];
+    private final TextView[] solidVals = new TextView[6];
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -76,12 +78,9 @@ public final class SettingsActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = text(getString(R.string.app_name), 22, Ui.TEXT);
-        title.setPadding(0, 0, 0, 0);
-        noEllipsize(title);
         root.addView(title);
         TextView sub = text(getString(R.string.app_subtitle), 13, Ui.DIM);
         sub.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 12));
-        noEllipsize(sub);
         root.addView(sub);
 
         Button start = new Button(this);
@@ -112,7 +111,6 @@ public final class SettingsActivity extends Activity {
         for (LinearLayout p : panels) body.addView(p, lp());
         touchHint = text("", 13, Ui.DIM);
         touchHint.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 8));
-        noEllipsize(touchHint);
         body.addView(touchHint, lp());
         scroll.addView(body, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -173,7 +171,6 @@ public final class SettingsActivity extends Activity {
             TextView t = text(labels[i], 13, Ui.DIM);
             t.setGravity(Gravity.CENTER);
             t.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6));
-            noEllipsize(t);
             t.setMaxLines(2);
             tabBtns[i] = t;
             View u = new View(this);
@@ -220,7 +217,6 @@ public final class SettingsActivity extends Activity {
         col.addView(readLux, lp());
         luxUnavailable = text(getString(R.string.ambient_unavailable), 13, Ui.DIM);
         luxUnavailable.setPadding(0, Ui.dp(this, 4), 0, 0);
-        noEllipsize(luxUnavailable);
         luxUnavailable.setVisibility(hasLux ? View.GONE : View.VISIBLE);
         col.addView(luxUnavailable);
 
@@ -242,14 +238,12 @@ public final class SettingsActivity extends Activity {
         widthRow.setOrientation(LinearLayout.HORIZONTAL);
         widthRow.setGravity(Gravity.CENTER_VERTICAL);
         widthALabel = text("", 13, Ui.TEXT);
-        noEllipsize(widthALabel);
         widthRow.addView(widthALabel);
         widthRow.addView(intStepper(Prefs.WIDTH_MIN, Prefs.WIDTH_MAX, Prefs.widthA(this),
                 v -> Prefs.setWidthA(this, v)));
         View gap = new View(this);
         widthRow.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
         widthBLabel = text("", 13, Ui.TEXT);
-        noEllipsize(widthBLabel);
         widthRow.addView(widthBLabel);
         widthRow.addView(intStepper(Prefs.WIDTH_MIN, Prefs.WIDTH_MAX, Prefs.widthB(this),
                 v -> Prefs.setWidthB(this, v)));
@@ -311,7 +305,6 @@ public final class SettingsActivity extends Activity {
             }
         });
         TextView wobHint = text(getString(R.string.hue_wobble_hint), 12, Ui.DIM);
-        noEllipsize(wobHint);
         wobHint.setPadding(0, Ui.dp(this, 4), 0, 0);
         autoColorPanel.addView(wobHint, lp());
         colorDetail.addView(autoColorPanel, lp());
@@ -401,21 +394,17 @@ public final class SettingsActivity extends Activity {
         col.addView(rotatePanel, lp());
         rotate.setOnCheckedChangeListener((v, on) -> {
             Prefs.setRotate(this, on);
+            if (!on) rotWobble.setChecked(false);
             refreshMotion();
         });
         rotWobble.setOnCheckedChangeListener((v, on) -> {
             Prefs.setRotWobble(this, on);
-            if (on) {
-                Prefs.setRotate(this, true);
-                rotate.setChecked(true);
-            }
             refreshMotion();
         });
 
         divider(col);
         heading(col, R.string.axis);
         TextView axisHint = text(getString(R.string.axis_hint), 12, Ui.DIM);
-        noEllipsize(axisHint);
         col.addView(axisHint, lp());
         axisWobble = check(R.string.random_wobble, Prefs.axisWobble(this));
         col.addView(axisWobble, lp());
@@ -457,7 +446,6 @@ public final class SettingsActivity extends Activity {
         aaRow.setOrientation(LinearLayout.HORIZONTAL);
         aaRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView aaLab = text(getString(R.string.aa_edge), 13, Ui.TEXT);
-        noEllipsize(aaLab);
         aaRow.addView(aaLab);
         aaRow.addView(floatSpinner(aaEdgeChoices(), Prefs.aaEdge(this), " px",
                 v -> Prefs.setAaEdge(this, v)), spinLp());
@@ -480,24 +468,22 @@ public final class SettingsActivity extends Activity {
                 intChoices(BLUR_PX, Prefs.edgeBlurWidth(this)), Prefs.edgeBlurWidth(this), " px",
                 v -> Prefs.setEdgeBlurWidth(this, Math.round(v))));
 
-        cornerScaleRow = labeledSpinnerView(R.string.edge_corner_scale,
+        cornerScaleRow = labeledSpinner(R.string.edge_corner_scale,
                 floatRange(Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX, 0.1f),
                 Prefs.edgeCornerScale(this), " 倍",
                 v -> Prefs.setEdgeCornerScale(this, v));
         edgeBlurPanel.addView(cornerScaleRow, lp());
 
         osCornerHint = text("", 12, Ui.DIM);
-        noEllipsize(osCornerHint);
         osCornerHint.setPadding(0, Ui.dp(this, 4), 0, 0);
         edgeBlurPanel.addView(osCornerHint, lp());
         osCornerWarn = text(getString(R.string.edge_os_radius_warn), 12, Ui.WARN);
-        noEllipsize(osCornerWarn);
         osCornerWarn.setPadding(0, Ui.dp(this, 4), 0, 0);
         edgeBlurPanel.addView(osCornerWarn, lp());
 
         edgeForce = check(R.string.edge_force_corner, Prefs.edgeForceCorner(this));
         edgeBlurPanel.addView(edgeForce, lp());
-        cornerForceRow = labeledSpinnerView(R.string.edge_force_radius,
+        cornerForceRow = labeledSpinner(R.string.edge_force_radius,
                 intChoices(FORCE_DP, Prefs.edgeForceRadiusDp(this)),
                 Prefs.edgeForceRadiusDp(this), " dp",
                 v -> Prefs.setEdgeForceRadiusDp(this, Math.round(v)));
@@ -517,7 +503,7 @@ public final class SettingsActivity extends Activity {
         edgeCutout = check(R.string.edge_cutout, Prefs.edgeCutout(this));
         edgeCutout.setPadding(0, Ui.dp(this, 8), 0, 0);
         col.addView(edgeCutout, lp());
-        cutoutWidthRow = labeledSpinnerView(R.string.edge_cutout_width,
+        cutoutWidthRow = labeledSpinner(R.string.edge_cutout_width,
                 intChoices(BLUR_PX, Prefs.edgeCutoutWidth(this)),
                 Prefs.edgeCutoutWidth(this), " px",
                 v -> Prefs.setEdgeCutoutWidth(this, Math.round(v)));
@@ -529,6 +515,14 @@ public final class SettingsActivity extends Activity {
         return col;
     }
 
+    private void solidBar(int i, int label, int max) {
+        heading(solidPanel, label);
+        solidVals[i] = text("", 14, Ui.DIM);
+        solidPanel.addView(solidVals[i]);
+        solidBars[i] = seek(max, 0);
+        solidPanel.addView(solidBars[i], lp());
+    }
+
     private LinearLayout solidTab() {
         LinearLayout col = panel();
         solidColor = check(R.string.solid_color, Prefs.solidColor(this));
@@ -538,65 +532,37 @@ public final class SettingsActivity extends Activity {
         solidPanel.setOrientation(LinearLayout.VERTICAL);
         solidSwatch = headingWithSwatch(solidPanel, R.string.solid_color_heading, Prefs.blackoutColor(this));
 
-        heading(solidPanel, R.string.hue);
-        solidHVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidHVal);
-        solidHBar = seek(360, 0);
-        solidPanel.addView(solidHBar, lp());
-        heading(solidPanel, R.string.saturation);
-        solidSVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidSVal);
-        solidSBar = seek(100, 0);
-        solidPanel.addView(solidSBar, lp());
-        heading(solidPanel, R.string.value_bright);
-        solidVVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidVVal);
-        solidVBar = seek(100, 0);
-        solidPanel.addView(solidVBar, lp());
-
-        heading(solidPanel, R.string.rgb_r);
-        solidRVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidRVal);
-        solidRBar = seek(255, 0);
-        solidPanel.addView(solidRBar, lp());
-        heading(solidPanel, R.string.rgb_g);
-        solidGVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidGVal);
-        solidGBar = seek(255, 0);
-        solidPanel.addView(solidGBar, lp());
-        heading(solidPanel, R.string.rgb_b);
-        solidBVal = text("", 14, Ui.DIM);
-        solidPanel.addView(solidBVal);
-        solidBBar = seek(255, 0);
-        solidPanel.addView(solidBBar, lp());
+        solidBar(0, R.string.hue, 360);
+        solidBar(1, R.string.saturation, 100);
+        solidBar(2, R.string.value_bright, 100);
+        solidBar(3, R.string.rgb_r, 255);
+        solidBar(4, R.string.rgb_g, 255);
+        solidBar(5, R.string.rgb_b, 255);
 
         SimpleSeek hsvSeek = new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (updating || !fromUser) return;
-                Prefs.setBlackoutH(SettingsActivity.this, solidHBar.getProgress() == 360 ? 0 : solidHBar.getProgress());
-                Prefs.setBlackoutS(SettingsActivity.this, solidSBar.getProgress() / 100f);
-                Prefs.setBlackoutV(SettingsActivity.this, solidVBar.getProgress() / 100f);
-                refreshSolidColor(true);
+                int h = solidBars[0].getProgress();
+                Prefs.setBlackoutH(SettingsActivity.this, h == 360 ? 0 : h);
+                Prefs.setBlackoutS(SettingsActivity.this, solidBars[1].getProgress() / 100f);
+                Prefs.setBlackoutV(SettingsActivity.this, solidBars[2].getProgress() / 100f);
+                refreshSolidColor();
             }
         };
-        solidHBar.setOnSeekBarChangeListener(hsvSeek);
-        solidSBar.setOnSeekBarChangeListener(hsvSeek);
-        solidVBar.setOnSeekBarChangeListener(hsvSeek);
+        for (int i = 0; i < 3; i++) solidBars[i].setOnSeekBarChangeListener(hsvSeek);
         SimpleSeek rgbSeek = new SimpleSeek() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 if (updating || !fromUser) return;
-                int color = Color.rgb(solidRBar.getProgress(), solidGBar.getProgress(), solidBBar.getProgress());
+                int color = Color.rgb(solidBars[3].getProgress(), solidBars[4].getProgress(), solidBars[5].getProgress());
                 float[] hsv = new float[3];
                 Color.colorToHSV(color, hsv);
                 Prefs.setBlackoutH(SettingsActivity.this, hsv[0]);
                 Prefs.setBlackoutS(SettingsActivity.this, hsv[1]);
                 Prefs.setBlackoutV(SettingsActivity.this, hsv[2]);
-                refreshSolidColor(true);
+                refreshSolidColor();
             }
         };
-        solidRBar.setOnSeekBarChangeListener(rgbSeek);
-        solidGBar.setOnSeekBarChangeListener(rgbSeek);
-        solidBBar.setOnSeekBarChangeListener(rgbSeek);
+        for (int i = 3; i < 6; i++) solidBars[i].setOnSeekBarChangeListener(rgbSeek);
 
         divider(solidPanel);
         solidSetBright = check(R.string.solid_set_brightness, Prefs.solidSetBrightness(this));
@@ -702,29 +668,21 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refreshOsCorner() {
-        if (osCornerHint == null || osCornerWarn == null) return;
-        boolean force = edgeForce != null && edgeForce.isChecked();
+        boolean show = edgeBlur.isChecked() && !edgeForce.isChecked();
         boolean have = DisplayCorners.any(osCorners);
-        osCornerWarn.setVisibility(!force && !have && edgeBlur != null && edgeBlur.isChecked()
-                ? View.VISIBLE : View.GONE);
-        if (have && !force && edgeBlur != null && edgeBlur.isChecked()) {
-            String val;
-            int[] r = osCorners;
-            if (r[0] == r[1] && r[1] == r[2] && r[2] == r[3]) {
-                val = getString(R.string.edge_os_radius_one, r[0]);
-            } else {
-                val = getString(R.string.edge_os_radius_four, r[0], r[1], r[2], r[3]);
-            }
-            osCornerHint.setText(getString(R.string.edge_os_radius, val));
-            osCornerHint.setVisibility(View.VISIBLE);
-        } else {
-            osCornerHint.setVisibility(View.GONE);
-        }
+        osCornerWarn.setVisibility(show && !have ? View.VISIBLE : View.GONE);
+        osCornerHint.setVisibility(show && have ? View.VISIBLE : View.GONE);
+        if (!show || !have) return;
+        int[] r = osCorners;
+        String val = r[0] == r[1] && r[1] == r[2] && r[2] == r[3]
+                ? getString(R.string.edge_os_radius_one, r[0])
+                : getString(R.string.edge_os_radius_four, r[0], r[1], r[2], r[3]);
+        osCornerHint.setText(getString(R.string.edge_os_radius, val));
     }
 
     private void refreshSolid() {
         solidPanel.setVisibility(solidColor.isChecked() ? View.VISIBLE : View.GONE);
-        if (solidColor.isChecked()) refreshSolidColor(false);
+        if (solidColor.isChecked()) refreshSolidColor();
         refreshSolidBright();
     }
 
@@ -738,27 +696,19 @@ public final class SettingsActivity extends Activity {
         solidBrightValue.setAlpha(value ? 1f : 0.5f);
     }
 
-    private void refreshSolidColor(boolean fromUser) {
+    private void refreshSolidColor() {
         updating = true;
-        float h = Prefs.blackoutH(this);
-        float s = Prefs.blackoutS(this);
-        float v = Prefs.blackoutV(this);
-        int deg = hueProgress(h);
-        solidHBar.setProgress(deg);
-        solidSBar.setProgress(Math.round(s * 100f));
-        solidVBar.setProgress(Math.round(v * 100f));
-        solidHVal.setText(getString(R.string.hue_value, deg));
-        solidSVal.setText(getString(R.string.percent_value, Math.round(s * 100f)));
-        solidVVal.setText(getString(R.string.percent_value, Math.round(v * 100f)));
         int color = Prefs.blackoutColor(this);
+        int[] progress = { hueProgress(Prefs.blackoutH(this)),
+                Math.round(Prefs.blackoutS(this) * 100f), Math.round(Prefs.blackoutV(this) * 100f),
+                Color.red(color), Color.green(color), Color.blue(color) };
+        int[] label = { R.string.hue_value, R.string.percent_value, R.string.percent_value,
+                R.string.rgb_value, R.string.rgb_value, R.string.rgb_value };
+        for (int i = 0; i < 6; i++) {
+            solidBars[i].setProgress(progress[i]);
+            solidVals[i].setText(getString(label[i], progress[i]));
+        }
         solidSwatch.setBackgroundColor(color);
-        int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
-        solidRBar.setProgress(r);
-        solidGBar.setProgress(g);
-        solidBBar.setProgress(b);
-        solidRVal.setText(getString(R.string.rgb_value, r));
-        solidGVal.setText(getString(R.string.rgb_value, g));
-        solidBVal.setText(getString(R.string.rgb_value, b));
         updating = false;
     }
 
@@ -935,20 +885,15 @@ public final class SettingsActivity extends Activity {
         TextView unit = text("px", 12, Ui.DIM);
         unit.setPadding(Ui.dp(this, 2), 0, 0, 0);
         final int[] hold = { current };
-        minus.setOnClickListener(v -> {
-            if (hold[0] > min) {
-                hold[0]--;
-                value.setText(String.valueOf(hold[0]));
-                onPick.pick(hold[0]);
-            }
-        });
-        plus.setOnClickListener(v -> {
-            if (hold[0] < max) {
-                hold[0]++;
-                value.setText(String.valueOf(hold[0]));
-                onPick.pick(hold[0]);
-            }
-        });
+        IntConsumer step = d -> {
+            int n = hold[0] + d;
+            if (n < min || n > max) return;
+            hold[0] = n;
+            value.setText(String.valueOf(n));
+            onPick.pick(n);
+        };
+        minus.setOnClickListener(v -> step.accept(-1));
+        plus.setOnClickListener(v -> step.accept(1));
         row.addView(minus);
         row.addView(value);
         row.addView(plus);
@@ -966,23 +911,14 @@ public final class SettingsActivity extends Activity {
         return t;
     }
 
-    private View labeledSpinner(int label, float[] values, float current, String suffix, FloatChoice onPick) {
-        return labeledSpinnerView(label, values, current, suffix, onPick);
-    }
-
-    private LinearLayout labeledSpinnerView(Integer label, float[] values, float current,
-                                            String suffix, FloatChoice onPick) {
+    private LinearLayout labeledSpinner(int label, float[] values, float current,
+                                        String suffix, FloatChoice onPick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
-        if (label != null) {
-            TextView t = text(getString(label), 13, Ui.TEXT);
-            noEllipsize(t);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            row.addView(t, tp);
-        }
+        row.addView(text(getString(label), 13, Ui.TEXT), new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(floatSpinner(values, current, suffix, onPick), spinLp());
         return row;
     }

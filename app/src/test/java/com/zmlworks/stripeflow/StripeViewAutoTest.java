@@ -22,7 +22,8 @@ public class StripeViewAutoTest {
         int width = 12;
         StripeView v = view();
         long seed = 7L;
-        v.configure(width, width, SmoothDrift.FLOW_MAX, Prefs.DIR_UP_LEFT, false, SmoothDrift.ROT_MAX, Prefs.ROT_CCW, false, seed, true, StripePattern.SCHEME_BW);
+        v.configure(width, width, SmoothDrift.FLOW_MAX, Prefs.DIR_UP_LEFT, true, SmoothDrift.ROT_MAX, Prefs.ROT_CCW, true, seed, StripePattern.SCHEME_BW);
+        v.setMotionWobble(true, true, true, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT);
 
         long dtNs = 1_000_000_000L / 60L;
         float dt = 1f / 60f;
@@ -59,7 +60,8 @@ public class StripeViewAutoTest {
 
     @Test public void autoModeHonoursChosenWidth() {
         StripeView v = view();
-        v.configure(3, 3, 0f, Prefs.DIR_DOWN_RIGHT, true, 0f, Prefs.ROT_CW, true, 1L, true, StripePattern.SCHEME_BW);
+        v.configure(3, 3, 0f, Prefs.DIR_DOWN_RIGHT, true, 0f, Prefs.ROT_CW, true, 1L, StripePattern.SCHEME_BW);
+        v.setMotionWobble(true, true, true, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT);
         v.setElapsedNanos(0L);
         // period 6: at the pivot with offset 0 the first three pixels along the
         // normal are black, the next three white. Vertical at angle 0 is easier.
@@ -84,7 +86,7 @@ public class StripeViewAutoTest {
 
     @Test public void turningAutoOffRestoresManualConstantSpeed() {
         StripeView v = view();
-        v.configure(4, 4, 10f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false, StripePattern.SCHEME_BW);
+        v.configure(4, 4, 10f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, StripePattern.SCHEME_BW);
         v.setElapsedNanos(2_000_000_000L);
         float per = StripePattern.period(4, 4);
         assertEquals(StripePattern.wrap(-20f, per), v.offset(), 1e-4f);
@@ -94,7 +96,7 @@ public class StripeViewAutoTest {
     @Test public void unequalWidthsWrapOnTheCombinedPeriod() {
         StripeView v = view();
         // A=3 (white), B=5 (black), period 8. DIR_DOWN_RIGHT is -1.
-        v.configure(3, 5, 8f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false, StripePattern.SCHEME_BW);
+        v.configure(3, 5, 8f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, StripePattern.SCHEME_BW);
         v.setElapsedNanos(0L);
         assertEquals(8, StripePattern.period(3, 5));
         assertEquals(0f, v.offset(), 1e-5f);
@@ -111,12 +113,12 @@ public class StripeViewAutoTest {
 
     @Test public void antiAliasSetsFilterAndSupersampledTile() {
         StripeView v = view();
-        v.configure(3, 5, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
+        v.configure(3, 5, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, true, 32);
         assertTrue(v.antiAlias());
         assertTrue(v.filterBitmap());
         assertEquals(32, v.edgeBlurPx());
-        v.configure(3, 5, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, false,
+        v.configure(3, 5, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW);
         assertTrue(!v.antiAlias());
         assertTrue(!v.filterBitmap());
@@ -132,7 +134,7 @@ public class StripeViewAutoTest {
         StripeView v = view();
         long seed = 99L;
         float speed = 3f, rot = 5f;
-        v.configure(1, 1, speed, Prefs.DIR_DOWN_RIGHT, true, rot, Prefs.ROT_CW, true, seed, false,
+        v.configure(1, 1, speed, Prefs.DIR_DOWN_RIGHT, true, rot, Prefs.ROT_CW, true, seed,
                 StripePattern.SCHEME_BW);
         v.setMotionWobble(true, true, true, 2.5f, 2.5f, 2.5f);
         java.util.Random r = new java.util.Random(1);
@@ -161,7 +163,7 @@ public class StripeViewAutoTest {
     /** With no flow and no rotation, a wandering pivot leaves every pixel unchanged. */
     @Test public void wanderingPivotAloneKeepsThePictureStill() {
         StripeView v = view();
-        v.configure(1, 1, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, true, 5L, false,
+        v.configure(1, 1, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, true, 5L,
                 StripePattern.SCHEME_BW);
         v.setMotionWobble(false, false, true, 5f, 5f, 5f);
         float[][] pts = {{0f, 0f}, {30f, 200f}, {255f, 128f}};
@@ -185,7 +187,7 @@ public class StripeViewAutoTest {
     @Test public void slowingRandomFlowNeverJumpsBack() {
         StripeView v = view();
         long seed = 3L;
-        v.configure(1, 1, 20f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed, false,
+        v.configure(1, 1, 20f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed,
                 StripePattern.SCHEME_BW);
         v.setMotionWobble(true, false, false, 2.5f, 2.5f, 2.5f);
         double ref = 0;
@@ -193,7 +195,7 @@ public class StripeViewAutoTest {
         for (int i = 1; i <= 60 * 60; i++) {
             v.setElapsedNanos(i * step);
             float mid = (float) ((i - 0.5) * step / 1e9);
-            ref += SmoothDrift.flowSpeed(mid, seed, 20f, 2.5f, 1f) * (step / 1e9);
+            ref += SmoothDrift.flowSpeed(mid, seed, 20f, 2.5f) * (step / 1e9);
             double want = ref % 2;
             if (want < 0) want += 2;
             double d = v.offset() - want;
@@ -204,12 +206,24 @@ public class StripeViewAutoTest {
 
     @Test public void timeGoingBackwardsStartsOver() {
         StripeView v = view();
-        v.configure(4, 4, 10f, Prefs.DIR_DOWN_RIGHT, true, 5f, Prefs.ROT_CW, false, 1L, false,
+        v.configure(4, 4, 10f, Prefs.DIR_DOWN_RIGHT, true, 5f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW);
         v.setElapsedNanos(1_000_000_000L);
         v.setElapsedNanos(0L);
         assertEquals(0f, v.offset(), 1e-5f);
         assertEquals(StripePattern.BASE_ANGLE_RAD, v.angle(), 1e-6f);
+    }
+
+    @Test public void rotationWobbleAloneNeverRotatesOrMoves() {
+        StripeView v = view();
+        v.configure(4, 4, 0f, Prefs.DIR_DOWN_RIGHT, false, 5f, Prefs.ROT_CW, false, 1L,
+                StripePattern.SCHEME_BW);
+        v.setMotionWobble(false, true, false, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT);
+        for (int i = 0; i <= 600; i++) {
+            v.setElapsedNanos(i * (1_000_000_000L / 60L));
+            assertEquals(StripePattern.BASE_ANGLE_RAD, v.angle(), 0f);
+            assertEquals(0f, v.offset(), 0f);
+        }
     }
 
     private static StripeView view() {

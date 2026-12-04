@@ -31,7 +31,6 @@ public class PrefsTest {
         assertEquals(Prefs.DIR_DOWN_RIGHT, Prefs.direction(c));
         assertFalse(Prefs.setBrightness(c));
         assertEquals(1f, Prefs.brightness(c), 0f);
-        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, Prefs.windowBrightness(c), 0f);
         assertFalse(Prefs.rotate(c));
         assertEquals(0.5f, Prefs.rotateSpeed(c), 0.0001f);
         assertEquals(Prefs.ROT_CW, Prefs.rotateDir(c));
@@ -267,22 +266,11 @@ public class PrefsTest {
         assertTrue(Prefs.speedWobble(c));
     }
 
-    @Test public void randomDirectionResolvesFromSeed() {
+    @Test public void randomDirectionIsKept() {
         Prefs.setDirection(c, Prefs.DIR_RANDOM);
         assertEquals(Prefs.DIR_RANDOM, Prefs.direction(c));
-        assertEquals(Prefs.DIR_UP_LEFT, Prefs.resolvedDirection(c, 0L));
-        assertEquals(Prefs.DIR_DOWN_RIGHT, Prefs.resolvedDirection(c, 1L));
         Prefs.setDirection(c, Prefs.DIR_UP_LEFT);
-        assertEquals(Prefs.DIR_UP_LEFT, Prefs.resolvedDirection(c, 1L));
-    }
-
-    @Test public void windowBrightnessFollowsSetAndAmbientFlags() {
-        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, Prefs.windowBrightness(c), 0f);
-        Prefs.setSetBrightness(c, true);
-        Prefs.setBrightnessValue(c, 0.25f);
-        assertEquals(0.25f, Prefs.windowBrightness(c), 0f);
-        Prefs.setAmbientBrightness(c, true);
-        assertEquals(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, Prefs.windowBrightness(c), 0f);
+        assertEquals(Prefs.DIR_UP_LEFT, Prefs.direction(c));
     }
 
     @Test public void unknownColorSchemeFallsBackToBlackWhite() {

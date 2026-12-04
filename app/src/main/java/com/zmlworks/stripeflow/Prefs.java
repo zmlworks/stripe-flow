@@ -120,13 +120,6 @@ final class Prefs {
         sp(c).edit().putInt(DIR, d).apply();
     }
 
-    /** +1 or -1; if the stored direction is random, pick from {@code seed}. */
-    static int resolvedDirection(Context c, long seed) {
-        int d = direction(c);
-        if (d == DIR_RANDOM) return (seed & 1L) == 0L ? DIR_UP_LEFT : DIR_DOWN_RIGHT;
-        return d;
-    }
-
     static boolean setBrightness(Context c) {
         return sp(c).getBoolean(SET_BRIGHT, false);
     }
@@ -142,16 +135,6 @@ final class Prefs {
 
     static void setBrightnessValue(Context c, float v) {
         sp(c).edit().putFloat(BRIGHT, clampF(v, 0f, 1f)).apply();
-    }
-
-    /**
-     * Value for WindowManager.LayoutParams.screenBrightness on the stripe
-     * screen only. Ambient (lux-based) brightness is applied in StripeActivity.
-     */
-    static float windowBrightness(Context c) {
-        if (!setBrightness(c)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-        if (ambientBrightness(c)) return WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-        return brightness(c);
     }
 
     static boolean rotate(Context c) {

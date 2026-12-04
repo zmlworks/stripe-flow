@@ -60,10 +60,6 @@ final class StripePattern {
         return h;
     }
 
-    static float complementHue(float hueDeg) {
-        return wrapHue(hueDeg + 180f);
-    }
-
     /** Pure HSV colour (S = V = 1) at {@code hueDeg}. Reuses {@code hsv} of length 3. */
     static int colorAtHue(float hueDeg, float[] hsv) {
         hsv[0] = wrapHue(hueDeg);

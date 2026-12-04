@@ -96,7 +96,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         long seed = System.nanoTime();
         configure(Prefs.widthA(c), Prefs.widthB(c), Prefs.speed(c), Prefs.direction(c),
                 Prefs.rotate(c), Prefs.rotateSpeed(c), Prefs.rotateDir(c),
-                Prefs.axisWobble(c), seed, false,
+                Prefs.axisWobble(c), seed,
                 Prefs.colorScheme(c), Prefs.hueRate(c),
                 Prefs.antiAlias(c), fade, Prefs.aaEdge(c), Prefs.aaWhitePriority(c));
         setMotionWobble(Prefs.speedWobble(c), Prefs.rotWobble(c), Prefs.axisWobble(c),
@@ -116,31 +116,24 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
 
     void configure(int widthA, int widthB, float speedPxPerSec, int direction,
                    boolean rotate, float rotDegPerSec, int rotDir,
-                   boolean wander, long wanderSeed, boolean auto, int colorScheme) {
+                   boolean wander, long wanderSeed, int colorScheme) {
         configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
-                wander, wanderSeed, auto, colorScheme, Prefs.HUE_RATE_DEFAULT, false, 0);
-    }
-
-    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
-                   boolean rotate, float rotDegPerSec, int rotDir,
-                   boolean wander, long wanderSeed, boolean auto, int colorScheme,
-                   float hueRate) {
-        configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
-                wander, wanderSeed, auto, colorScheme, hueRate, false, 0);
-    }
-
-    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
-                   boolean rotate, float rotDegPerSec, int rotDir,
-                   boolean wander, long wanderSeed, boolean auto, int colorScheme,
-                   float hueRate, boolean antiAlias, int edgeBlurPx) {
-        configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
-                wander, wanderSeed, auto, colorScheme, hueRate, antiAlias, edgeBlurPx,
+                wander, wanderSeed, colorScheme, Prefs.HUE_RATE_DEFAULT, false, 0,
                 Prefs.AA_EDGE_DEFAULT, false);
     }
 
     void configure(int widthA, int widthB, float speedPxPerSec, int direction,
                    boolean rotate, float rotDegPerSec, int rotDir,
-                   boolean wander, long wanderSeed, boolean auto, int colorScheme,
+                   boolean wander, long wanderSeed, int colorScheme,
+                   float hueRate, boolean antiAlias, int edgeBlurPx) {
+        configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
+                wander, wanderSeed, colorScheme, hueRate, antiAlias, edgeBlurPx,
+                Prefs.AA_EDGE_DEFAULT, false);
+    }
+
+    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
+                   boolean rotate, float rotDegPerSec, int rotDir,
+                   boolean wander, long wanderSeed, int colorScheme,
                    float hueRate, boolean antiAlias, int edgeBlurPx,
                    float aaEdgePx, boolean aaWhitePriority) {
         this.colorScheme = colorScheme == StripePattern.SCHEME_COLOR
@@ -174,12 +167,12 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         } else {
             this.direction = direction >= 0 ? 1 : -1;
         }
-        this.rotate = rotate || auto;
+        this.rotate = rotate;
         this.rotDegPerSec = Prefs.clampF(rotDegPerSec, Prefs.ROT_MIN, Prefs.ROT_MAX);
         this.rotDir = rotDir < 0 ? Prefs.ROT_CCW : Prefs.ROT_CW;
-        this.wander = wander || auto;
-        this.speedWobble = auto;
-        this.rotWobble = auto;
+        this.wander = wander;
+        this.speedWobble = false;
+        this.rotWobble = false;
         if (tile != null) tile.recycle();
         tile = StripePattern.tile(this.widthA, this.widthB, this.antiAlias,
                 this.aaEdgePx, this.aaWhitePriority);
@@ -227,11 +220,11 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         float t = (float) (elapsedNanos / 1e9);
         lastNanos = elapsedNanos;
         double v = speedWobble
-                ? SmoothDrift.flowSpeed(mid, wanderSeed, speed, speedShapeK, 1f)
+                ? SmoothDrift.flowSpeed(mid, wanderSeed, speed, speedShapeK)
                 : direction * speed;
-        double w = rotWobble
-                ? SmoothDrift.rotSpeed(mid, wanderSeed, rotDegPerSec, rotShapeK, 1f)
-                : rotate ? rotDir * rotDegPerSec : 0;
+        double w = !rotate ? 0
+                : rotWobble ? SmoothDrift.rotSpeed(mid, wanderSeed, rotDegPerSec, rotShapeK)
+                : rotDir * rotDegPerSec;
         flowPos += v * dt;
         theta += Math.toRadians(w) * dt;
         int vw = Math.max(1, getWidth()), vh = Math.max(1, getHeight());
@@ -274,7 +267,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.speedShapeK = Prefs.clampF(speedK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
         this.rotShapeK = Prefs.clampF(rotK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
         this.axisShapeK = Prefs.clampF(axisK, Prefs.SHAPE_MIN, Prefs.SHAPE_MAX);
-        if (rotOn) this.rotate = true;
         resetMotion();
     }
 
@@ -435,13 +427,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         return Math.max(0, Math.round(osPx * cornerScale));
     }
 
-    void setCornerScale(float scale) {
-        float s = Prefs.clampF(scale, Prefs.EDGE_CORNER_MIN, Prefs.EDGE_CORNER_MAX);
-        if (s == cornerScale) return;
-        cornerScale = s;
-        applyEffectiveCorners();
-    }
-
     void setForceCorner(boolean on, int radiusPx) {
         int r = Math.max(0, radiusPx);
         if (on == forceCorner && r == forceRadiusPx) return;
@@ -449,22 +434,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         forceRadiusPx = r;
         applyEffectiveCorners();
     }
-
-    void setBlurCutout(boolean on) {
-        if (on == blurCutout) return;
-        blurCutout = on;
-        if (!on) cutouts = new Rect[0];
-        invalidate();
-    }
-
-    void setCutoutBlurPx(int px) {
-        int v = Prefs.clamp(px, Prefs.EDGE_BLUR_MIN, Prefs.EDGE_BLUR_MAX);
-        if (v == cutoutBlurPx) return;
-        cutoutBlurPx = v;
-        invalidate();
-    }
-
-    int cutoutBlurPx() { return cutoutBlurPx; }
 
     void setCutouts(Rect[] rects) {
         if (rects == null || rects.length == 0) {
@@ -477,13 +446,6 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         for (int i = 0; i < rects.length; i++) next[i] = new Rect(rects[i]);
         cutouts = next;
         invalidate();
-    }
-
-    void setBlackoutColor(int color) {
-        int c = 0xFF000000 | color;
-        if (c == blackoutColor) return;
-        blackoutColor = c;
-        if (blackout) invalidate();
     }
 
     int blackoutColor() { return blackoutColor; }

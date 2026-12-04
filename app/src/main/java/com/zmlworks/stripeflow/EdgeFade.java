@@ -104,13 +104,6 @@ final class EdgeFade {
      * Union of the screen-edge fade and the cutout fade: the stronger of the
      * two alphas. Used so a cutout on an edge does not erase that edge band.
      */
-    static float unionAlpha(float x, float y, int width, int height, float blur,
-                            int rtl, int rtr, int rbr, int rbl,
-                            float left, float top, float right, float bottom) {
-        return unionAlpha(x, y, width, height, blur, blur, rtl, rtr, rbr, rbl,
-                left, top, right, bottom);
-    }
-
     static float unionAlpha(float x, float y, int width, int height,
                             float edgeBlur, float cutoutBlur,
                             int rtl, int rtr, int rbr, int rbl,

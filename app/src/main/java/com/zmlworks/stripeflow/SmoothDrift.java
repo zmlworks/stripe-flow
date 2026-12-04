@@ -19,7 +19,6 @@ final class SmoothDrift {
      * near-zero density, and more time near the ends of the range.
      */
     static final float SHAPE_K = 2.5f;
-    private static final float SHAPE_DEN = (float) Math.tanh(SHAPE_K);
 
     /** Dominant periods, in seconds, for flow speed. */
     static final float[] FLOW_T = {37f, 53f, 79f};
@@ -55,39 +54,18 @@ final class SmoothDrift {
     }
 
     static float flowSpeed(float t, long seed) {
-        return flowSpeed(t, seed, FLOW_MAX, SHAPE_K, 1f);
+        return flowSpeed(t, seed, FLOW_MAX, SHAPE_K);
     }
 
     static float rotSpeed(float t, long seed) {
-        return rotSpeed(t, seed, ROT_MAX, SHAPE_K, 1f);
+        return rotSpeed(t, seed, ROT_MAX, SHAPE_K);
     }
 
-    /**
-     * {@code periodScale} stretches the sine periods (1 is the built-in
-     * tens of seconds). Time is divided by the scale so 2× lasts twice as long.
-     */
-    static float flowSpeed(float t, long seed, float flowMax, float shapeK, float periodScale) {
-        return flowMax * shape(rawFlowUnit(scaledTime(t, periodScale), seed), shapeK);
+    static float flowSpeed(float t, long seed, float flowMax, float shapeK) {
+        return flowMax * shape(rawFlowUnit(t, seed), shapeK);
     }
 
-    static float rotSpeed(float t, long seed, float rotMax, float shapeK, float periodScale) {
-        return rotMax * shape(rawRotUnit(scaledTime(t, periodScale), seed), shapeK);
-    }
-
-    static float scaledTime(float t, float periodScale) {
-        if (periodScale <= 0f) return t;
-        return t / periodScale;
-    }
-
-    /** Slope of {@link #shape} at 0: k / tanh(k). */
-    static float shapeSlopeAtZero() {
-        return shapeSlopeAtZero(SHAPE_K);
-    }
-
-    static float shapeSlopeAtZero(float k) {
-        if (k < 0.01f) k = 0.01f;
-        float den = (float) Math.tanh(k);
-        if (den <= 0f) return 1f;
-        return k / den;
+    static float rotSpeed(float t, long seed, float rotMax, float shapeK) {
+        return rotMax * shape(rawRotUnit(t, seed), shapeK);
     }
 }

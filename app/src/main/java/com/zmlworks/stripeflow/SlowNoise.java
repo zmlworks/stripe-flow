@@ -2,8 +2,8 @@ package com.zmlworks.stripeflow;
 
 /**
  * Smooth, deterministic noise used for the wandering pivot and for the
- * auto-drift speeds. A sum of slow incommensurate sines; values and their
- * time integrals are closed form, so there are no jumps from frame to frame.
+ * auto-drift speeds. A sum of slow incommensurate sines, so there are no
+ * jumps from frame to frame.
  */
 final class SlowNoise {
     private SlowNoise() {}
@@ -18,17 +18,6 @@ final class SlowNoise {
         if (s < -1f) return -1f;
         if (s > 1f) return 1f;
         return s;
-    }
-
-    /** Integral of {@link #wave} from 0 to {@code t}. */
-    static float integral(float t, long seed, float[] periods, float[] amps, int tag) {
-        double s = 0;
-        for (int i = 0; i < periods.length; i++) {
-            double w = 2.0 * Math.PI / periods[i];
-            double phase = phaseOf(seed, tag, i);
-            s += amps[i] * (-Math.cos(w * t + phase) + Math.cos(phase)) / w;
-        }
-        return (float) s;
     }
 
     static float phaseOf(long seed, int tag, int i) {
