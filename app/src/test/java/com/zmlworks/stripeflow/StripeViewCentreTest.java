@@ -89,6 +89,7 @@ public class StripeViewCentreTest {
         int mix = StripePattern.perceivedMix(green, magenta, 8, 8);
         assertEquals(mix, v.fadeColor());
         v.setElapsedNanos(3_000_000_000L);
+        v.setState(0f, 0f, 0f, 0f);
         Bitmap b = draw(v);
         assertEquals(magenta, b.getPixel(xB, s / 2));
         assertEquals(green, b.getPixel(xA, s / 2));

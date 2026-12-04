@@ -370,11 +370,15 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         invalidate();
     }
 
+    /**
+     * The shader's local matrix maps tile coordinates to the screen, so it is
+     * the inverse of the screen-to-tile map {@code u = c*(x-px) + s*(y-py) + offset}.
+     * Worked out in double.
+     */
     private void applyMatrix(double angleRad, double px, double py, double offsetPx) {
         double c = Math.cos(angleRad), s = Math.sin(angleRad);
-        // sx = c*(x-px) + s*(y-py) + offset, worked out in double
-        mat[0] = (float) c;  mat[1] = (float) s;  mat[2] = (float) (offsetPx - c * px - s * py);
-        mat[3] = (float) -s; mat[4] = (float) c;  mat[5] = (float) (s * px - c * py);
+        mat[0] = (float) c;  mat[1] = (float) -s; mat[2] = (float) (px - c * offsetPx);
+        mat[3] = (float) s;  mat[4] = (float) c;  mat[5] = (float) (py - s * offsetPx);
         mat[6] = 0f; mat[7] = 0f; mat[8] = 1f;
         matrix.setValues(mat);
         if (shader != null) shader.setLocalMatrix(matrix);
