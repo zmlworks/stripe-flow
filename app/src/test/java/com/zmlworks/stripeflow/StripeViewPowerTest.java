@@ -54,7 +54,7 @@ public class StripeViewPowerTest {
         v.measure(View.MeasureSpec.makeMeasureSpec(64, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(64, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, 64, 64);
-        v.configure(4, 4, speed, Prefs.DIR_DOWN_RIGHT, rotate, rot, Prefs.ROT_CW, false, 1L,
+        v.configure(4, 4, speed, StripePattern.BASE_ANGLE_DEG, rotate, rot, Prefs.ROT_CW, false, 1L,
                 scheme, hueRate, false, 0);
         if (specified) v.applyColorStyle(true, false, 0f, 120f, 1f, 1f, 300f, 1f, 1f);
         return v;

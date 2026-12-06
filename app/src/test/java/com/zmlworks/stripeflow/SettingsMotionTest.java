@@ -8,6 +8,8 @@ import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -60,6 +62,46 @@ public class SettingsMotionTest {
         assertTrue(Prefs.rotWobble(c));
         assertFalse(Prefs.rotate(c));
         assertFalse(rotate.isChecked());
+    }
+
+    @Test public void randomStartAngleGreysTheSliderAndKeepsTheValue() {
+        Prefs.setStartAngle(c, 30);
+        SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
+        CheckBox random = checkBox(a, c.getString(R.string.start_angle_random), 0);
+        SeekBar bar = angleBar(a);
+        assertFalse(random.isChecked());
+        assertTrue(bar.isEnabled());
+        assertEquals(30, bar.getProgress());
+
+        random.performClick();
+
+        assertTrue(Prefs.angleRandom(c));
+        assertEquals(30, Prefs.startAngle(c));
+        assertFalse(bar.isEnabled());
+        random.performClick();
+        assertFalse(Prefs.angleRandom(c));
+        assertEquals(30, Prefs.startAngle(c));
+        assertTrue(bar.isEnabled());
+        assertEquals(30, bar.getProgress());
+    }
+
+    private static SeekBar angleBar(SettingsActivity a) {
+        SeekBar[] found = { null };
+        findAngleBar(a.getWindow().getDecorView(), new boolean[] { false }, found,
+                a.getString(R.string.start_angle));
+        if (found[0] == null) throw new AssertionError("no start-angle slider");
+        return found[0];
+    }
+
+    /** Depth-first: the first SeekBar after the 開始の角度 heading (hue sliders are also 0..360). */
+    private static void findAngleBar(View v, boolean[] after, SeekBar[] found, String heading) {
+        if (found[0] != null) return;
+        if (v instanceof TextView && heading.contentEquals(((TextView) v).getText())) after[0] = true;
+        if (after[0] && v instanceof SeekBar) { found[0] = (SeekBar) v; return; }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) findAngleBar(g.getChildAt(i), after, found, heading);
+        }
     }
 
     private static CheckBox checkBox(SettingsActivity a, String label, int nth) {

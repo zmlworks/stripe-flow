@@ -70,7 +70,7 @@ public class StripeViewCentreTest {
     @Test public void specifiedColoursDoNotDriftAndDriveTheVignette() {
         int s = 128, blur = 32;
         StripeView v = view(s, 8, 8, false, blur, 0);
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_COLOR, 2f, false, blur);
         v.applyColorStyle(true, false, 0f, 120f, 1f, 1f, 300f, 1f, 1f);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
@@ -104,7 +104,7 @@ public class StripeViewCentreTest {
 
     private static StripeView view(int s, int wa, int wb, boolean aa, int blur, int radius) {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(wa, wb, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(wa, wb, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, aa, blur);
         v.setCornerRadii(radius, radius, radius, radius);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),

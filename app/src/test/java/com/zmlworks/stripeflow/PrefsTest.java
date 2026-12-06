@@ -28,7 +28,8 @@ public class PrefsTest {
         assertEquals(3, Prefs.speed(c));
         assertEquals(1, Prefs.widthA(c));
         assertEquals(1, Prefs.widthB(c));
-        assertEquals(Prefs.DIR_DOWN_RIGHT, Prefs.direction(c));
+        assertEquals(Prefs.ANGLE_DEFAULT, Prefs.startAngle(c));
+        assertFalse(Prefs.angleRandom(c));
         assertFalse(Prefs.setBrightness(c));
         assertEquals(1f, Prefs.brightness(c), 0f);
         assertFalse(Prefs.rotate(c));
@@ -79,7 +80,8 @@ public class PrefsTest {
         Prefs.setSpeed(c, 7);
         Prefs.setWidthA(c, 40);
         Prefs.setWidthB(c, 12);
-        Prefs.setDirection(c, Prefs.DIR_UP_LEFT);
+        Prefs.setStartAngle(c, 210);
+        Prefs.setAngleRandom(c, true);
         Prefs.setSetBrightness(c, true);
         Prefs.setBrightnessValue(c, 0.4f);
         Prefs.setRotate(c, true);
@@ -125,7 +127,8 @@ public class PrefsTest {
         assertEquals(7, Prefs.speed(c));
         assertEquals(40, Prefs.widthA(c));
         assertEquals(12, Prefs.widthB(c));
-        assertEquals(Prefs.DIR_UP_LEFT, Prefs.direction(c));
+        assertEquals(210, Prefs.startAngle(c));
+        assertTrue(Prefs.angleRandom(c));
         assertTrue(Prefs.setBrightness(c));
         assertEquals(0.4f, Prefs.brightness(c), 0.0001f);
         assertTrue(Prefs.rotate(c));
@@ -266,11 +269,22 @@ public class PrefsTest {
         assertTrue(Prefs.speedWobble(c));
     }
 
-    @Test public void randomDirectionIsKept() {
-        Prefs.setDirection(c, Prefs.DIR_RANDOM);
-        assertEquals(Prefs.DIR_RANDOM, Prefs.direction(c));
-        Prefs.setDirection(c, Prefs.DIR_UP_LEFT);
-        assertEquals(Prefs.DIR_UP_LEFT, Prefs.direction(c));
+    @Test public void startAngleWrapsAndRandomKeepsTheManualValue() {
+        Prefs.setStartAngle(c, 360);
+        assertEquals(0, Prefs.startAngle(c));
+        Prefs.setStartAngle(c, -30);
+        assertEquals(330, Prefs.startAngle(c));
+        Prefs.setStartAngle(c, 45);
+        Prefs.setAngleRandom(c, true);
+        assertTrue(Prefs.angleRandom(c));
+        assertEquals(45, Prefs.startAngle(c));
+        assertEquals(Prefs.randomStartAngle(1L), Prefs.resolveStartAngle(c, 1L), 0f);
+        Prefs.setAngleRandom(c, false);
+        assertEquals(45, Prefs.resolveStartAngle(c, 1L), 0f);
+        float a = Prefs.randomStartAngle(1L);
+        assertEquals(a, Prefs.randomStartAngle(1L), 0f);
+        assertTrue(a >= 0f && a < 360f);
+        assertTrue(Math.abs(Prefs.randomStartAngle(1L) - Prefs.randomStartAngle(0x9E3779B97F4A7C15L)) > 1f);
     }
 
     @Test public void unknownColorSchemeFallsBackToBlackWhite() {

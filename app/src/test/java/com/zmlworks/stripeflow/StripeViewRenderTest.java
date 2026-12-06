@@ -102,7 +102,7 @@ public class StripeViewRenderTest {
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, w, h);
-        v.configure(wa, wb, speed, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(wa, wb, speed, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW);
         return v;
     }

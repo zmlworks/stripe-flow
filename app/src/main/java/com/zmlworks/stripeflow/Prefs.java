@@ -11,7 +11,8 @@ final class Prefs {
     static final String SPEED = "speed_px_s";
     static final String WIDTH_A = "stripe_width_a";
     static final String WIDTH_B = "stripe_width_b";
-    static final String DIR = "direction";
+    static final String START_ANGLE = "start_angle_deg";
+    static final String ANGLE_RANDOM = "start_angle_random";
     static final String SET_BRIGHT = "set_brightness";
     static final String BRIGHT = "brightness";
     static final String ROTATE = "rotate";
@@ -58,8 +59,8 @@ final class Prefs {
 
     static final int SPEED_MIN = 0, SPEED_MAX = 300, SPEED_DEFAULT = 3;
     static final int WIDTH_MIN = 1, WIDTH_MAX = 64, WIDTH_DEFAULT = 1;
-    /** +1 = against the normal, -1 = along the normal (down-right at the starting 45°), 0 = random. */
-    static final int DIR_DOWN_RIGHT = -1, DIR_UP_LEFT = 1, DIR_RANDOM = 0, DIR_DEFAULT = DIR_DOWN_RIGHT;
+    /** Start angle in degrees. 0 and 180 are the same stripes, flowing opposite ways. */
+    static final int ANGLE_DEFAULT = 45;
     static final int COLOR_BW = StripePattern.SCHEME_BW, COLOR_MODE = StripePattern.SCHEME_COLOR, COLOR_DEFAULT = COLOR_BW;
     static final float SHAPE_MIN = 0.5f, SHAPE_MAX = 5f, SHAPE_DEFAULT = SmoothDrift.SHAPE_K;
     static final float HUE_WOBBLE_MIN = HueDrift.WOBBLE_MIN, HUE_WOBBLE_MAX = HueDrift.WOBBLE_MAX, HUE_WOBBLE_DEFAULT = HueDrift.WOBBLE_DEG;
@@ -109,15 +110,36 @@ final class Prefs {
         sp(c).edit().putInt(WIDTH_B, clamp(v, WIDTH_MIN, WIDTH_MAX)).apply();
     }
 
-    static int direction(Context c) {
-        int d = sp(c).getInt(DIR, DIR_DEFAULT);
-        if (d == DIR_RANDOM) return DIR_RANDOM;
-        return d >= 0 ? DIR_UP_LEFT : DIR_DOWN_RIGHT;
+    /** Wrapped to 0..359. 360 is stored and read as 0. */
+    static int wrapAngle(int deg) {
+        int a = deg % 360;
+        if (a < 0) a += 360;
+        return a;
     }
 
-    static void setDirection(Context c, int v) {
-        int d = v == DIR_RANDOM ? DIR_RANDOM : (v >= 0 ? DIR_UP_LEFT : DIR_DOWN_RIGHT);
-        sp(c).edit().putInt(DIR, d).apply();
+    static int startAngle(Context c) {
+        return wrapAngle(sp(c).getInt(START_ANGLE, ANGLE_DEFAULT));
+    }
+
+    static void setStartAngle(Context c, int v) {
+        sp(c).edit().putInt(START_ANGLE, wrapAngle(v)).apply();
+    }
+
+    static boolean angleRandom(Context c) {
+        return sp(c).getBoolean(ANGLE_RANDOM, false);
+    }
+
+    static void setAngleRandom(Context c, boolean v) {
+        sp(c).edit().putBoolean(ANGLE_RANDOM, v).apply();
+    }
+
+    /** Uniform in {@code [0, 360)}. The same seed always returns the same angle. */
+    static float randomStartAngle(long seed) {
+        return new java.util.Random(seed).nextFloat() * 360f;
+    }
+
+    static float resolveStartAngle(Context c, long seed) {
+        return angleRandom(c) ? randomStartAngle(seed) : startAngle(c);
     }
 
     static boolean setBrightness(Context c) {

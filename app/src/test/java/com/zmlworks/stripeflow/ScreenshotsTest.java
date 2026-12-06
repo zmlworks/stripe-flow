@@ -138,7 +138,7 @@ public class ScreenshotsTest {
     @Test public void blackWhiteCentreCheckShot() throws Exception {
         int s = 512, blur = 64;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, false, blur);
         v.setCornerRadii(40, 40, 40, 40);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
@@ -155,7 +155,7 @@ public class ScreenshotsTest {
 
     @Test public void stripeViewMatchesPointSamplingAndRotatesWithoutJumping() throws Exception {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L, StripePattern.SCHEME_BW);
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L, StripePattern.SCHEME_BW);
         int s = 256;
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -216,7 +216,7 @@ public class ScreenshotsTest {
         int s = 320;
         long seed = 7L;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, SmoothDrift.FLOW_MAX, Prefs.DIR_DOWN_RIGHT, true, SmoothDrift.ROT_MAX, Prefs.ROT_CW, true, seed, StripePattern.SCHEME_BW);
+        v.configure(8, 8, SmoothDrift.FLOW_MAX, StripePattern.BASE_ANGLE_DEG, true, SmoothDrift.ROT_MAX, Prefs.ROT_CW, true, seed, StripePattern.SCHEME_BW);
         v.setMotionWobble(true, true, true, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT, Prefs.SHAPE_DEFAULT);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -253,7 +253,7 @@ public class ScreenshotsTest {
         int s = 256;
         long seed = 7L;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, seed,
                 StripePattern.SCHEME_COLOR, 0f, false, 0);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -294,7 +294,7 @@ public class ScreenshotsTest {
         float rate = HueDrift.RATE_DEFAULT;
         float span = 360f / rate;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, seed,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, seed,
                 StripePattern.SCHEME_COLOR, rate, false, 0);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -376,7 +376,7 @@ public class ScreenshotsTest {
     @Test public void roundedGreyVignette() throws Exception {
         int s = 320, r = 56, blur = 48;
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, false, blur);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));
@@ -398,7 +398,7 @@ public class ScreenshotsTest {
 
     static Bitmap stripeShot(int s, boolean aa, int edgeBlur) {
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, aa, edgeBlur);
         v.measure(View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(s, View.MeasureSpec.EXACTLY));

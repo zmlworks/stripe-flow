@@ -49,8 +49,10 @@ public final class SettingsActivity extends Activity {
     private LinearLayout colorDetail, autoColorPanel, specColorPanel, startHuePanel;
     private View colorASwatch, colorBSwatch;
 
-    private LinearLayout dirRow, speedShapePanel, rotatePanel, rotDirRow, rotShapePanel, axisShapePanel;
-    private CheckBox speedWobble, rotate, rotWobble, axisWobble;
+    private LinearLayout speedShapePanel, rotatePanel, rotDirRow, rotShapePanel, axisShapePanel;
+    private CheckBox angleRandom, speedWobble, rotate, rotWobble, axisWobble;
+    private TextView angleVal;
+    private SeekBar angleBar;
 
     private CheckBox antiAlias, aaWhitePriority, edgeBlur, edgeForce, edgeCutout;
     private LinearLayout aaPanel, edgeBlurPanel, cornerScaleRow, cornerForceRow, cutoutWidthRow;
@@ -327,6 +329,26 @@ public final class SettingsActivity extends Activity {
 
     private LinearLayout motionTab() {
         LinearLayout col = panel();
+        heading(col, R.string.start_angle);
+        angleVal = text(getString(R.string.start_angle_value, Prefs.startAngle(this)), 14, Ui.DIM);
+        col.addView(angleVal);
+        angleBar = seek(360, Prefs.startAngle(this));
+        col.addView(angleBar, lp());
+        angleBar.setOnSeekBarChangeListener(new SimpleSeek() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int deg = p == 360 ? 0 : p;
+                if (fromUser) Prefs.setStartAngle(SettingsActivity.this, deg);
+                angleVal.setText(getString(R.string.start_angle_value, deg));
+            }
+        });
+        angleRandom = check(R.string.start_angle_random, Prefs.angleRandom(this));
+        col.addView(angleRandom, lp());
+        angleRandom.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setAngleRandom(this, on);
+            refreshMotion();
+        });
+
+        divider(col);
         heading(col, R.string.speed);
         TextView speedVal = text(getString(R.string.speed_value, Prefs.speed(this)), 14, Ui.DIM);
         col.addView(speedVal);
@@ -339,19 +361,6 @@ public final class SettingsActivity extends Activity {
                 speedVal.setText(getString(R.string.speed_value, v));
             }
         });
-
-        dirRow = new LinearLayout(this);
-        dirRow.setOrientation(LinearLayout.VERTICAL);
-        TextView dirHead = text(getString(R.string.direction), 14, Ui.HI);
-        dirHead.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
-        dirRow.addView(dirHead);
-        dirRow.addView(radios(new String[]{
-                getString(R.string.dir_down_right),
-                getString(R.string.dir_up_left),
-                getString(R.string.dir_random)
-        }, new int[]{Prefs.DIR_DOWN_RIGHT, Prefs.DIR_UP_LEFT, Prefs.DIR_RANDOM},
-                Prefs.direction(this), v -> Prefs.setDirection(this, v)), lp());
-        col.addView(dirRow, lp());
 
         speedWobble = check(R.string.random_wobble, Prefs.speedWobble(this));
         col.addView(speedWobble, lp());
@@ -644,8 +653,11 @@ public final class SettingsActivity extends Activity {
     }
 
     private void refreshMotion() {
+        boolean manual = !angleRandom.isChecked();
+        angleBar.setEnabled(manual);
+        angleVal.setEnabled(manual);
+        angleVal.setAlpha(manual ? 1f : 0.5f);
         boolean sw = speedWobble.isChecked();
-        dirRow.setVisibility(sw ? View.GONE : View.VISIBLE);
         speedShapePanel.setVisibility(sw ? View.VISIBLE : View.GONE);
         boolean rot = rotate.isChecked();
         rotatePanel.setVisibility(rot ? View.VISIBLE : View.GONE);

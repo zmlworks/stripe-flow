@@ -21,7 +21,8 @@ final class StripePattern {
     static final int WHITE = Color.WHITE;
     static final int SCHEME_BW = 0, SCHEME_COLOR = 1;
     /** Starting angle: stripes like ＼, normal toward the bottom-right (y down). */
-    static final float BASE_ANGLE_RAD = (float) (Math.PI / 4.0);
+    static final float BASE_ANGLE_DEG = 45f;
+    static final float BASE_ANGLE_RAD = (float) Math.toRadians(BASE_ANGLE_DEG);
     /** Sub-samples per texel when box-filtering an anti-aliased tile. */
     static final int AA_SCALE = 4;
     static final int AA_TILE_HEIGHT = 2;

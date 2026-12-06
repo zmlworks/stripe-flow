@@ -35,7 +35,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     private BitmapShader shader;
     private int widthA = 1, widthB = 1;
     private float speed = Prefs.SPEED_DEFAULT;
-    private int direction = Prefs.DIR_DEFAULT;
+    private double startAngleRad = StripePattern.BASE_ANGLE_RAD;
     private boolean rotate;
     private float rotDegPerSec = Prefs.ROT_DEFAULT;
     private int rotDir = Prefs.ROT_DIR_DEFAULT;
@@ -94,7 +94,8 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
     void applyPrefs(Context c) {
         int fade = Prefs.edgeBlur(c) ? Prefs.edgeBlurWidth(c) : 0;
         long seed = System.nanoTime();
-        configure(Prefs.widthA(c), Prefs.widthB(c), Prefs.speed(c), Prefs.direction(c),
+        configure(Prefs.widthA(c), Prefs.widthB(c), Prefs.speed(c),
+                Prefs.resolveStartAngle(c, seed),
                 Prefs.rotate(c), Prefs.rotateSpeed(c), Prefs.rotateDir(c),
                 Prefs.axisWobble(c), seed,
                 Prefs.colorScheme(c), Prefs.hueRate(c),
@@ -114,24 +115,24 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
                 Prefs.colorBH(c), Prefs.colorBS(c), Prefs.colorBV(c));
     }
 
-    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
+    void configure(int widthA, int widthB, float speedPxPerSec, float startAngleDeg,
                    boolean rotate, float rotDegPerSec, int rotDir,
                    boolean wander, long wanderSeed, int colorScheme) {
-        configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
+        configure(widthA, widthB, speedPxPerSec, startAngleDeg, rotate, rotDegPerSec, rotDir,
                 wander, wanderSeed, colorScheme, Prefs.HUE_RATE_DEFAULT, false, 0,
                 Prefs.AA_EDGE_DEFAULT, false);
     }
 
-    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
+    void configure(int widthA, int widthB, float speedPxPerSec, float startAngleDeg,
                    boolean rotate, float rotDegPerSec, int rotDir,
                    boolean wander, long wanderSeed, int colorScheme,
                    float hueRate, boolean antiAlias, int edgeBlurPx) {
-        configure(widthA, widthB, speedPxPerSec, direction, rotate, rotDegPerSec, rotDir,
+        configure(widthA, widthB, speedPxPerSec, startAngleDeg, rotate, rotDegPerSec, rotDir,
                 wander, wanderSeed, colorScheme, hueRate, antiAlias, edgeBlurPx,
                 Prefs.AA_EDGE_DEFAULT, false);
     }
 
-    void configure(int widthA, int widthB, float speedPxPerSec, int direction,
+    void configure(int widthA, int widthB, float speedPxPerSec, float startAngleDeg,
                    boolean rotate, float rotDegPerSec, int rotDir,
                    boolean wander, long wanderSeed, int colorScheme,
                    float hueRate, boolean antiAlias, int edgeBlurPx,
@@ -162,11 +163,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         this.edgeBlurPx = Prefs.clamp(edgeBlurPx, Prefs.EDGE_BLUR_MIN, Prefs.EDGE_BLUR_MAX);
         this.speed = speedPxPerSec;
         this.wanderSeed = wanderSeed;
-        if (direction == Prefs.DIR_RANDOM) {
-            this.direction = (wanderSeed & 1L) == 0L ? 1 : -1;
-        } else {
-            this.direction = direction >= 0 ? 1 : -1;
-        }
+        this.startAngleRad = Math.toRadians(StripePattern.wrapHue(startAngleDeg));
         this.rotate = rotate;
         this.rotDegPerSec = Prefs.clampF(rotDegPerSec, Prefs.ROT_MIN, Prefs.ROT_MAX);
         this.rotDir = rotDir < 0 ? Prefs.ROT_CCW : Prefs.ROT_CW;
@@ -222,7 +219,7 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         lastNanos = elapsedNanos;
         double v = speedWobble
                 ? SmoothDrift.flowSpeed(mid, wanderSeed, speed, speedShapeK)
-                : direction * speed;
+                : -speed;
         double w = !rotate ? 0
                 : rotWobble ? SmoothDrift.rotSpeed(mid, wanderSeed, rotDegPerSec, rotShapeK)
                 : rotDir * rotDegPerSec;
@@ -356,7 +353,8 @@ public final class StripeView extends View implements Choreographer.FrameCallbac
         lastNanos = 0L;
         flowPos = 0;
         comp = 0;
-        theta = StripePattern.BASE_ANGLE_RAD;
+        theta = startAngleRad;
+        this.angle = (float) startAngleRad;
         havePivot = false;
     }
 

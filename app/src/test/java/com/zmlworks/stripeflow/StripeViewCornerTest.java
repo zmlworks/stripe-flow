@@ -63,7 +63,7 @@ public class StripeViewCornerTest {
         android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
         Prefs.sp(app).edit().clear().commit();
         StripeView v = new StripeView(Robolectric.buildActivity(SettingsActivity.class).setup().get());
-        v.configure(8, 8, 0f, Prefs.DIR_DOWN_RIGHT, false, 0f, Prefs.ROT_CW, false, 1L,
+        v.configure(8, 8, 0f, StripePattern.BASE_ANGLE_DEG, false, 0f, Prefs.ROT_CW, false, 1L,
                 StripePattern.SCHEME_BW, 0f, false, blur);
         v.setState(0f, 0f, 0f, 0f);
         return v;
